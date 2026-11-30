@@ -358,6 +358,13 @@ struct EditorMain: View {
             }
           }
         }
+        // Все пары в этом месте уже закончились или ещё не начались: место свободно
+        if !arr.contains(where: { (ed.lessons[$0].from.isEmpty || ed.lessons[$0].from <= k) && (ed.lessons[$0].to.isEmpty || ed.lessons[$0].to >= k) }) {
+          ECardView(p: p, t0: t0, t1: t1, s: nil, tch: "", r: "", tags: [], note: "Свободно в этот день", free: true) {
+            SmallBtn(title: "Постоянная пара с этого дня", icon: "plus") { pick = .addPermanent(p, ed.lessons[arr[0]].w) }
+            SmallBtn(title: "Только на этот день", icon: "plus") { pick = .sub(p) }
+          }
+        }
       }
     }
   }

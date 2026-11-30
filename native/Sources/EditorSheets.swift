@@ -135,6 +135,9 @@ struct PickSheet: View {
     case .sub(let p): ed.substitute(k, p, v)
     case .addPermanent(let p, let w):
       v.d = wd(ed.date); v.p = p; v.w = w
+      // На месте пары, которая закончилась, новая начинается с этого дня
+      let dk = key(ed.date)
+      if ed.lessons.contains(where: { $0.d == v.d && $0.p == p && !$0.to.isEmpty && $0.to < dk }) { v.from = dk }
       if let e = ed.saveLesson(nil, v) { ed.show(e); Haptic.warn(); return }
       ed.show("Пара добавлена")
     }

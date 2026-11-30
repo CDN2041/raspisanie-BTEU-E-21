@@ -373,7 +373,8 @@ final class Editor: ObservableObject {
   // Постоянная пара: nil если всё хорошо, иначе текст ошибки
   func saveLesson(_ i: Int?, _ n: ELesson) -> String? {
     if n.s.trimmingCharacters(in: .whitespaces).isEmpty { return "Укажите предмет" }
-    for (j, o) in lessons.enumerated() where j != i && o.d == n.d && o.p == n.p && (o.w == n.w || o.w == "all" || n.w == "all") {
+    for (j, o) in lessons.enumerated() where j != i && o.d == n.d && o.p == n.p && (o.w == n.w || o.w == "all" || n.w == "all")
+      && !(!o.to.isEmpty && !n.from.isEmpty && o.to < n.from) && !(!n.to.isEmpty && !o.from.isEmpty && n.to < o.from) {
       return "В это время уже стоит " + o.s + (o.w != "all" ? " (" + (WEEKS[o.w] ?? "").lowercased() + ")" : "")
     }
     if let i { lessons[i] = n } else { lessons.append(n) }
