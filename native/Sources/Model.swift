@@ -4,7 +4,7 @@ import Foundation
 struct Lesson: Identifiable, Hashable {
   var d = 0, p = 0
   var w = "all"
-  var s = "", t = "", tch = "", r = "", was = "", from = ""
+  var s = "", t = "", tch = "", r = "", was = "", from = "", to = ""
   var cancel = false, ed = false
   var sub = ""            // "rep" замена, "add" доп. пара
   var kind: String? = nil // событие сессии: exam, credit, consult, other
@@ -150,6 +150,7 @@ final class Sched {
     l.r = o["r"] as? String ?? ""
     l.was = o["was"] as? String ?? ""
     l.from = o["from"] as? String ?? ""
+    l.to = o["to"] as? String ?? ""
     l.cancel = (o["cancel"] as? Bool) ?? ((o["cancel"] as? NSNumber)?.boolValue ?? false)
     l.ed = (o["ed"] as? NSNumber)?.boolValue ?? false
     return l
@@ -176,7 +177,7 @@ final class Sched {
     let w = wd(d)
     if w < 6 && day0(d) <= last && !beforeStart(d) {
       let wt = weekType(d)
-      list = byDay[w].filter { ($0.w == "all" || $0.w == wt) && ($0.from.isEmpty || k >= $0.from) }
+      list = byDay[w].filter { ($0.w == "all" || $0.w == wt) && ($0.from.isEmpty || k >= $0.from) && ($0.to.isEmpty || k <= $0.to) }
     }
     guard let ch = changes[k] else { return list }
     var by: [Int: Lesson] = [:]

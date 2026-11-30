@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 // Пара или событие сессии в том виде, как их показывает приложение (как Model.swift)
 data class Lesson(
   var d: Int = 0, var p: Int = 0, var w: String = "all",
-  var s: String = "", var t: String = "", var tch: String = "", var r: String = "", var was: String = "", var from: String = "",
+  var s: String = "", var t: String = "", var tch: String = "", var r: String = "", var was: String = "", var from: String = "", var to: String = "",
   var cancel: Boolean = false, var ed: Boolean = false,
   var sub: String = "",          // "rep" замена, "add" доп. пара
   var kind: String? = null,      // exam, credit, consult, other
@@ -135,7 +135,7 @@ class Sched private constructor(x0: JSONObject, p2: Boolean, private val noFive:
     fun lesson(o: JSONObject) = Lesson(
       d = o.optInt("d", 0), p = o.optInt("p", 0), w = o.optString("w", "all"),
       s = o.optString("s", ""), t = o.optString("t", ""), tch = o.optString("tch", ""), r = o.optString("r", ""),
-      was = o.optString("was", ""), from = o.optString("from", ""),
+      was = o.optString("was", ""), from = o.optString("from", ""), to = o.optString("to", ""),
       cancel = truthy(o.opt("cancel")), ed = truthy(o.opt("ed")),
     )
   }
@@ -155,7 +155,7 @@ class Sched private constructor(x0: JSONObject, p2: Boolean, private val noFive:
     val w = wd(d)
     if (w < 6 && d <= last && !beforeStart(d)) {
       val wt = weekType(d)
-      list = byDay[w].filter { (it.w == "all" || it.w == wt) && (it.from.isEmpty() || k >= it.from) }.map { it.copy() }
+      list = byDay[w].filter { (it.w == "all" || it.w == wt) && (it.from.isEmpty() || k >= it.from) && (it.to.isEmpty() || k <= it.to) }.map { it.copy() }
     }
     val ch = changes[k] ?: return list
     val by = sortedMapOf<Int, Lesson>()

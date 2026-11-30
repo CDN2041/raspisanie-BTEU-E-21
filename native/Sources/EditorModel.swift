@@ -5,14 +5,14 @@ import SwiftUI
 
 // ---------- Пары и изменения, как они лежат в schedule.json ----------
 struct ELesson: Hashable {
-  var d = 0, p = 1, w = "all", s = "", t = "lec", tch = "", r = "", from = ""
+  var d = 0, p = 1, w = "all", s = "", t = "lec", tch = "", r = "", from = "", to = ""
   init() {}
   init(_ o: [String: Any]) {
     d = (o["d"] as? NSNumber)?.intValue ?? 0; p = (o["p"] as? NSNumber)?.intValue ?? 1
     w = o["w"] as? String ?? "all"; s = o["s"] as? String ?? ""; t = o["t"] as? String ?? ""
-    tch = o["tch"] as? String ?? ""; r = o["r"] as? String ?? ""; from = o["from"] as? String ?? ""
+    tch = o["tch"] as? String ?? ""; r = o["r"] as? String ?? ""; from = o["from"] as? String ?? ""; to = o["to"] as? String ?? ""
   }
-  var dict: [String: Any] { ["d": d, "p": p, "w": w, "s": s, "t": t, "tch": tch, "r": r, "from": from] }
+  var dict: [String: Any] { ["d": d, "p": p, "w": w, "s": s, "t": t, "tch": tch, "r": r, "from": from, "to": to] }
 }
 struct EChange: Hashable {
   var p = 1, s = "", t = "", tch = "", r = "", was = "", ed = false, cancel = false
@@ -308,7 +308,7 @@ final class Editor: ObservableObject {
     if w > 5 || (end.map { day0(d) > $0 } ?? false) || (start.map { day0(d) < $0 } ?? false) { return [:] }
     let wt = weekType(d), k = key(d)
     var by: [Int: ELesson] = [:]
-    for l in lessons where l.d == w && (l.w == "all" || l.w == wt) && (l.from.isEmpty || k >= l.from) { by[l.p] = l }
+    for l in lessons where l.d == w && (l.w == "all" || l.w == wt) && (l.from.isEmpty || k >= l.from) && (l.to.isEmpty || k <= l.to) { by[l.p] = l }
     return by
   }
   func changeOf(_ k: String, _ p: Int) -> EChange? { changes[k]?.first { $0.p == p } }
@@ -340,6 +340,21 @@ final class Editor: ObservableObject {
     guard lessons.indices.contains(i) else { return }
     let l = lessons.remove(at: i)
     touched(); show("Пара «\(l.s)» удалена из расписания")
+  }
+  // Пара больше не идёт начиная с этого дня: последний её день становится накануне.
+  // Разовые правки и отмены этой пары после даты убираются, иначе они повисли бы без пары.
+  func endFrom(_ i: Int, _ k: String) {
+    guard lessons.indices.contains(i), let d = pd(k) else { return }
+    let l = lessons[i]
+    let last = key(addDays(d, -1))
+    if !l.from.isEmpty && l.from > last { deleteForever(i); return }
+    for ck in changes.keys where ck >= k {
+      guard let cd = pd(ck), wd(cd) == l.d, l.w == "all" || weekType(cd) == l.w else { continue }
+      let a = (changes[ck] ?? []).filter { !($0.p == l.p && ($0.cancel || $0.ed)) }
+      changes[ck] = a.isEmpty ? nil : a
+    }
+    lessons[i].to = last
+    touched(); show("«\(l.s)» больше не идёт с \(dnum(d)) " + MON[mnum(d)])
   }
   // Разовая правка: меняется только эта дата
   func once(_ k: String, _ p: Int, _ v: ELesson) {

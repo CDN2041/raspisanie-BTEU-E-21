@@ -152,6 +152,8 @@ struct LessonForm: View {
   @State private var err: String? = nil
   @State private var hasFrom = false
   @State private var from = Date()
+  @State private var hasTo = false
+  @State private var to = Date()
   @State private var askDel = false
 
   init(ed: Editor, i: Int?, l: ELesson) {
@@ -160,6 +162,8 @@ struct LessonForm: View {
     _l = State(initialValue: x)
     _hasFrom = State(initialValue: !l.from.isEmpty)
     _from = State(initialValue: pd(l.from) ?? Date())
+    _hasTo = State(initialValue: !l.to.isEmpty)
+    _to = State(initialValue: pd(l.to) ?? Date())
   }
 
   var body: some View {
@@ -183,6 +187,8 @@ struct LessonForm: View {
         Section {
           Toggle("Начинается не с начала семестра", isOn: $hasFrom.animation())
           if hasFrom { DatePicker("С какого дня", selection: $from, displayedComponents: .date).environment(\.locale, Locale(identifier: "ru_RU")) }
+          Toggle("Заканчивается раньше конца семестра", isOn: $hasTo.animation())
+          if hasTo { DatePicker("Последний день", selection: $to, displayedComponents: .date).environment(\.locale, Locale(identifier: "ru_RU")) }
         }
         if let err { Section { Text(err).foregroundColor(C.warn) } }
         if i != nil {
@@ -219,6 +225,8 @@ struct LessonForm: View {
     var n = l
     n.s = n.s.trimmingCharacters(in: .whitespaces); n.tch = n.tch.trimmingCharacters(in: .whitespaces); n.r = n.r.trimmingCharacters(in: .whitespaces)
     n.from = hasFrom ? key(from) : ""
+    n.to = hasTo ? key(to) : ""
+    if !n.from.isEmpty && !n.to.isEmpty && n.to < n.from { withAnimation { err = "Последний день раньше первого" }; Haptic.warn(); return }
     if let e = ed.saveLesson(i, n) { withAnimation { err = e }; Haptic.warn(); return }
     Haptic.ok()
     ed.show(i != nil ? "Пара изменена" : "Пара добавлена")

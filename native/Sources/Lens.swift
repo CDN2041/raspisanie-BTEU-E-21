@@ -1,7 +1,9 @@
 import SwiftUI
 
-// Переключатель как панель вкладок в Apple Music на iOS 26:
-// зажал, выделение превращается в стеклянную линзу, ведёшь пальцем, отпустил, и она садится на место.
+// Переключатель с линзой жидкого стекла, как панель вкладок в iOS 26 и Telegram.
+// Два слоя: снизу подписи, сверху линза. Пока палец держит, подписи не меняются вовсе,
+// а линза едет над ними и искривляет то, что под ней (шейдер Shaders/glass.metal):
+// в центре увеличивает, у кромки преломляет и чуть расслаивает цвета. Отпустил, и линза садится на выбранное место.
 struct Lens<Item: View>: View {
   let count: Int
   let index: Int
@@ -10,42 +12,51 @@ struct Lens<Item: View>: View {
   var fill: (Int) -> Color = { _ in C.fg }
   var disabled: (Int) -> Bool = { _ in false }
   let onPick: (Int) -> Void
-  @ViewBuilder let item: (Int, Bool) -> Item // номер, выделен ли (при зажатии выделен тот, что под пальцем)
+  @ViewBuilder let item: (Int, Bool) -> Item // номер, выделен ли
 
-  @State private var finger: CGFloat? = nil
-  @State private var settled: Int? = nil // куда отпустили: линза остаётся там, пока выбор не дойдёт до родителя
-  @State private var hover: Int? = nil
+  @State private var finger: CGFloat? = Shot.screen == "lens" ? 150 : nil // для скриншота: линза как под пальцем
+  @State private var settled: Int? = nil // куда отпустили: плашка стоит там, пока выбор не дойдёт до родителя
+  @State private var hover: Int? = nil   // только для отклика пальцу, на подписи не влияет
+  @State private var stretch: CGFloat = 0 // растяжение линзы по скорости пальца
   @State private var w: CGFloat = 1
 
   var body: some View {
     let cw = w / CGFloat(max(1, count))
     let held = finger != nil
-    let shown = hover ?? settled ?? index
-    let x = finger.map { min(max($0 - cw / 2, 0), w - cw) } ?? CGFloat(settled ?? index) * cw
-    ZStack(alignment: .leading) {
-      // Выделение: в покое залито, под пальцем стеклянная линза чуть больше ячейки
-      Group {
-        if held {
-          // Прозрачная линза: под ней видно день и число пар, как в панели вкладок Apple Music
-          RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.clear)
-            .clearGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        } else {
-          RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill(shown))
-        }
-      }
-      .frame(width: cw, height: height)
-      .scaleEffect(held ? 1.14 : 1)
-      .offset(x: x)
+    let at = settled ?? index
+    let x = finger.map { min(max($0 - cw / 2, 0), w - cw) } ?? CGFloat(at) * cw
+    let cx = x + cw / 2
+    // Нажатая линза больше ячейки и чуть вытягивается по ходу движения, как капля
+    let lw = cw * (held ? 1.24 + stretch : 1), lh = height * (held ? 1.34 - stretch * 0.6 : 1)
+    let pad = height * 0.25 // запас сверху и снизу, чтобы линза могла выходить за полоску
+    ZStack(alignment: .topLeading) {
+      // Плашка выбора в покое. Пока держишь, её роль играет линза
+      RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill(at))
+        .frame(width: cw, height: height)
+        .offset(x: x, y: pad)
+        .opacity(held ? 0 : 1)
+
+      // Нижний слой: подписи. Пока держишь, они не перерисовываются, их только искривляет линза
       HStack(spacing: 0) {
         ForEach(0..<count, id: \.self) { i in
-          item(i, !held && i == shown)
+          item(i, !held && i == at)
             .frame(width: cw, height: height)
-            .scaleEffect(held && i == hover ? 1.08 : 1)
             .opacity(disabled(i) ? 0.3 : 1)
         }
       }
+      .padding(.vertical, pad)
+      .liquidLens(center: CGPoint(x: cx, y: pad + height / 2), size: CGSize(width: lw, height: lh),
+                  radius: min(lh / 2, radius * 1.35), on: held)
+
+      // Верхний слой: само стекло. Кромка с бликом, тень, лёгкая подсветка
+      GlassRim(radius: min(lh / 2, radius * 1.35))
+        .frame(width: lw, height: lh)
+        .offset(x: cx - lw / 2, y: pad + (height - lh) / 2)
+        .opacity(held ? 1 : 0)
+        .allowsHitTesting(false)
     }
-    .frame(height: height)
+    .frame(height: height + pad * 2)
+    .padding(.vertical, -pad)
     .frame(maxWidth: .infinity)
     .background(GeometryReader { g in Color.clear.onAppear { w = g.size.width }.onChange(of: g.size.width) { w = $0 } })
     .contentShape(Rectangle())
@@ -53,22 +64,71 @@ struct Lens<Item: View>: View {
       DragGesture(minimumDistance: 0)
         .onChanged { v in
           let i = max(0, min(count - 1, Int(v.location.x / max(1, cw))))
-          if finger == nil { Haptic.soft() }
-          withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.78)) { finger = v.location.x }
-          if i != hover {
-            if hover != nil { Haptic.pick() }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { hover = i }
+          if finger == nil {
+            Haptic.soft()
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { finger = v.location.x }
+          } else {
+            withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.82)) { finger = v.location.x }
           }
+          let vx = abs(v.predictedEndLocation.x - v.location.x)
+          withAnimation(.interactiveSpring(response: 0.3, dampingFraction: 0.7)) { stretch = min(vx / 900, 0.16) }
+          if i != hover { if hover != nil { Haptic.pick() }; hover = i }
         }
         .onEnded { v in
           var i = max(0, min(count - 1, Int(v.location.x / max(1, cw))))
           if disabled(i) { i = index }
-          withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { finger = nil; hover = nil; settled = i }
+          withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) { finger = nil; hover = nil; stretch = 0; settled = i }
           if i != index { onPick(i) }
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { settled = nil } // на случай, если выбор не приняли
         }
     )
     .animation(.spring(response: 0.42, dampingFraction: 0.8), value: index)
     .onChange(of: index) { i in if settled == i { settled = nil } }
+  }
+}
+
+// Кромка стекла: светлый блик сверху слева, тонкий радужный отлив, тень под линзой
+struct GlassRim: View {
+  let radius: CGFloat
+  var body: some View {
+    let s = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    s.fill(Color.white.opacity(0.04))
+      .overlay(s.strokeBorder(LinearGradient(colors: [.white.opacity(0.85), .white.opacity(0.12), .white.opacity(0.05), .white.opacity(0.45)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2))
+      .overlay(s.inset(by: 1.2).strokeBorder(AngularGradient(colors: [.clear, .cyan.opacity(0.35), .clear, .pink.opacity(0.3), .clear, .yellow.opacity(0.25), .clear],
+                                                             center: .center), lineWidth: 1))
+      .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
+  }
+}
+
+private let hasGlassShader = Bundle.main.url(forResource: "default", withExtension: "metallib") != nil
+
+// Параметры линзы анимируются вместе с кромкой: шейдер получает те же промежуточные значения, что и рамка
+struct LensFX: ViewModifier, Animatable {
+  var cx: CGFloat, cy: CGFloat, lw: CGFloat, lh: CGFloat, radius: CGFloat, on: CGFloat
+  var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+    get { AnimatablePair(AnimatablePair(cx, lw), AnimatablePair(lh, on)) }
+    set { cx = newValue.first.first; lw = newValue.first.second; lh = newValue.second.first; on = newValue.second.second }
+  }
+  func body(content: Content) -> some View {
+    if #available(iOS 17.0, *), hasGlassShader {
+      content.layerEffect(
+        Shader(function: ShaderFunction(library: .default, name: "liquidLens"), arguments: [
+          .float2(cx, cy), .float2(lw / 2, lh / 2), .float(min(radius, lh / 2)),
+          .float(1.22),                   // увеличение в центре
+          .float(0.75),                   // сила преломления у кромки
+          .float(min(lw, lh) * 0.42),     // ширина зоны изгиба
+          .float(0.035),                  // расхождение цветов у кромки
+          .float(on),
+        ]),
+        maxSampleOffset: CGSize(width: lw, height: lh), isEnabled: on > 0.001)
+    } else { content }
+  }
+}
+
+extension View {
+  // Искривление того, что под линзой. Без шейдера в сборке или на iOS старше 17 картинка просто не искривляется.
+  func liquidLens(center: CGPoint, size: CGSize, radius: CGFloat, on: Bool) -> some View {
+    modifier(LensFX(cx: center.x, cy: center.y, lw: size.width, lh: size.height, radius: radius, on: on ? 1 : 0))
   }
 }

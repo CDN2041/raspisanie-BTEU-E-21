@@ -17,7 +17,7 @@ function clean(x){
   function pick(o,ks){var r={};ks.forEach(function(k){if(o[k]!==undefined&&o[k]!==""&&o[k]!==null&&o[k]!==false)r[k]=o[k];});return r;}
   var out={updated:x.updated||0,anchor:x.anchor,anchorType:x.anchorType,start:x.start||undefined,end:x.end,bells:x.bells.map(function(b){return b[2]&&b[3]?[normTime(b[0]),normTime(b[1]),normTime(b[2]),normTime(b[3])]:[normTime(b[0]),normTime(b[1])];})};
   if(!out.start)delete out.start;
-  out.lessons=x.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from"]);})
+  out.lessons=x.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from","to"]);})
     .sort(function(a,b){return a.d-b.d||a.p-b.p||(a.w>b.w?1:a.w<b.w?-1:0);});
   out.changes={};
   Object.keys(x.changes||{}).sort().forEach(function(k){
@@ -28,7 +28,7 @@ function clean(x){
     out.alt={};
     if(x.alt.h)out.alt.h=x.alt.h;
     if(x.alt.lessons){
-      out.alt.lessons=x.alt.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from"]);}).sort(function(a,b){return a.d-b.d||a.p-b.p||(a.w>b.w?1:a.w<b.w?-1:0);});
+      out.alt.lessons=x.alt.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from","to"]);}).sort(function(a,b){return a.d-b.d||a.p-b.p||(a.w>b.w?1:a.w<b.w?-1:0);});
       var ac={};
       Object.keys(x.alt.changes||{}).sort().forEach(function(k){
         var a=x.alt.changes[k].map(function(c){return c.cancel?pick(c,["p","cancel","was"]):pick(c,["p","s","t","tch","r","was","ed"]);});

@@ -106,6 +106,7 @@ struct EditorMain: View {
   @State private var pick: PickMode? = nil
   @State private var form: FormRef? = nil
   @State private var forever: Int? = nil
+  @State private var endAt: (Int, String)? = nil
   @State private var askClose = false
   @State private var pickDate = false
   @State private var pageX: CGFloat = 0
@@ -155,6 +156,9 @@ struct EditorMain: View {
       Button("Удалить навсегда", role: .destructive) { if let i = forever { withAnimation { ed.deleteForever(i) } } }
       Button("Отмена", role: .cancel) {}
     } message: { Text("Она пропадёт из постоянного расписания на все недели.") }
+    .confirmationDialog("Убрать пару с этого дня?", isPresented: Binding(get: { endAt != nil }, set: { if !$0 { endAt = nil } }), titleVisibility: .visible) {
+      Button("Убрать с этого дня", role: .destructive) { if let e = endAt { withAnimation { ed.endFrom(e.0, e.1) } } }
+    } message: { Text("До этого дня пара остаётся в расписании, с этого дня и дальше её не будет.") }
     .alert("Закрыть без сохранения?", isPresented: $askClose) {
       Button("Остаться", role: .cancel) {}
       Button("Закрыть", role: .destructive) { close() }
@@ -333,15 +337,16 @@ struct EditorMain: View {
         }
       } else {
         ForEach(arr, id: \.self) { i in
-          let l = ed.lessons[i], later = !l.from.isEmpty && l.from > k
+          let l = ed.lessons[i], later = !l.from.isEmpty && l.from > k, ended = !l.to.isEmpty && l.to < k
           let tg = typeTags(l.t) + (l.w != "all" ? [(WEEKS[l.w] ?? "", Tag.Style.mix)] : []) + fromTags(l)
           ECardView(p: p, t0: t0, t1: t1, s: l.s, tch: l.tch, r: l.r, tags: tg,
-                    note: later ? "В этот день ещё не идёт" : nil, faded: later, onTap: { form = FormRef(i: i, l: l) }) {
+                    note: later ? "В этот день ещё не идёт" : ended ? "Уже не идёт" : nil, faded: later || ended, onTap: { form = FormRef(i: i, l: l) }) {
             if b == l {
               SmallBtn(title: "Изменить на день") { pick = .once(p) }
               SmallBtn(title: "Заменить") { pick = .sub(p) }
               Menu {
                 Button { Haptic.tap(); withAnimation { ed.cancel(k, p) } } label: { Label("Только в этот день", systemImage: "calendar.badge.minus") }
+                Button(role: .destructive) { Haptic.warn(); endAt = (i, k) } label: { Label("С этого дня и дальше", systemImage: "calendar.badge.clock") }
                 Button(role: .destructive) { Haptic.warn(); forever = i } label: { Label("Навсегда", systemImage: "trash") }
               } label: {
                 SmallBtn(title: "Удалить", icon: "trash", danger: true) {}.label
@@ -360,8 +365,10 @@ struct EditorMain: View {
     t == "prac" ? [("Практика", .prac)] : t == "lec" ? [("Лекция", .lec)] : t == "mix" ? [("Лекция/Практика", .mix)] : []
   }
   func fromTags(_ l: ELesson) -> [(String, Tag.Style)] {
-    guard !l.from.isEmpty, let f = pd(l.from) else { return [] }
-    return [("с \(dnum(f)) " + MON[mnum(f)], .new)]
+    var r: [(String, Tag.Style)] = []
+    if !l.from.isEmpty, let f = pd(l.from) { r.append(("с \(dnum(f)) " + MON[mnum(f)], .new)) }
+    if !l.to.isEmpty, let t = pd(l.to) { r.append(("до \(dnum(t)) " + MON[mnum(t)], .plain)) }
+    return r
   }
 
   // ---------- Все изменения ----------
