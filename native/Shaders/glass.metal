@@ -20,7 +20,7 @@ static float sdRound(float2 v, float2 hs, float r) {
   if (d > 0.0) return orig;
   // 0 в глубине линзы, 1 у самой кромки
   float t = clamp(1.0 + d / band, 0.0, 1.0);
-  float bend = t * t * t;
+  float bend = t * t * t * t; // плавно растёт только у самой кромки
   float z = mix(1.0, zoom, on);
   // Чем ближе к кромке, тем дальше от центра берём картинку: края сжимаются и загибаются
   float k = (1.0 + edge * on * bend) / z;

@@ -115,10 +115,10 @@ struct LensFX: ViewModifier, Animatable {
       content.layerEffect(
         Shader(function: ShaderFunction(library: .default, name: "liquidLens"), arguments: [
           .float2(cx, cy), .float2(lw / 2, lh / 2), .float(min(radius, lh / 2)),
-          .float(1.22),                   // увеличение в центре
-          .float(0.75),                   // сила преломления у кромки
-          .float(min(lw, lh) * 0.42),     // ширина зоны изгиба
-          .float(0.035),                  // расхождение цветов у кромки
+          .float(1.0),                    // в центре без увеличения: середина линзы как обычное стекло
+          .float(1.1),                    // сила преломления у кромки
+          .float(min(lw, lh) * 0.26),     // узкая зона изгиба: меняются только края
+          .float(0.05),                   // расхождение цветов у кромки
           .float(on),
         ]),
         maxSampleOffset: CGSize(width: lw, height: lh), isEnabled: on > 0.001)
