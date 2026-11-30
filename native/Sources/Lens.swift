@@ -20,6 +20,17 @@ struct Lens<Item: View>: View {
   @State private var stretch: CGFloat = 0 // растяжение линзы по скорости пальца
   @State private var w: CGFloat = 1
 
+  func row(_ sel: @escaping (Int) -> Bool) -> some View {
+    let cw = w / CGFloat(max(1, count))
+    return HStack(spacing: 0) {
+      ForEach(0..<count, id: \.self) { i in
+        item(i, sel(i))
+          .frame(width: cw, height: height)
+          .opacity(disabled(i) ? 0.3 : 1)
+      }
+    }
+  }
+
   var body: some View {
     let cw = w / CGFloat(max(1, count))
     let held = finger != nil
@@ -36,12 +47,30 @@ struct Lens<Item: View>: View {
         .offset(x: x, y: pad)
         .opacity(held ? 0 : 1)
 
-      // Нижний слой: подписи. Пока держишь, они не перерисовываются, их только искривляет линза
-      HStack(spacing: 0) {
-        ForEach(0..<count, id: \.self) { i in
-          item(i, !held && i == at)
-            .frame(width: cw, height: height)
-            .opacity(disabled(i) ? 0.3 : 1)
+      // Нижний слой: подписи. Пока держишь, они не меняются, их только искривляет линза.
+      // Та часть, что под линзой, светится как выбранная: плавно, ровно по краю стекла, как в Telegram
+      ZStack(alignment: .topLeading) {
+        row { i in !held && i == at }
+          .mask(alignment: .topLeading) {
+            // Под линзой обычные подписи прячем, там видна их «выбранная» версия
+            ZStack(alignment: .topLeading) {
+              Rectangle()
+              if held {
+                RoundedRectangle(cornerRadius: min(lh / 2, radius * 1.35), style: .continuous)
+                  .frame(width: lw, height: lh)
+                  .offset(x: cx - lw / 2, y: (height - lh) / 2)
+                  .blendMode(.destinationOut)
+              }
+            }
+            .compositingGroup()
+          }
+        if held {
+          row { _ in true }
+            .mask(alignment: .topLeading) {
+              RoundedRectangle(cornerRadius: min(lh / 2, radius * 1.35), style: .continuous)
+                .frame(width: lw, height: lh)
+                .offset(x: cx - lw / 2, y: (height - lh) / 2)
+            }
         }
       }
       .padding(.vertical, pad)
@@ -57,6 +86,7 @@ struct Lens<Item: View>: View {
     }
     .frame(height: height + pad * 2)
     .padding(.vertical, -pad)
+    .background(alignment: .topLeading) { LensWarmup() }
     .frame(maxWidth: .infinity)
     .background(GeometryReader { g in Color.clear.onAppear { w = g.size.width }.onChange(of: g.size.width) { w = $0 } })
     .contentShape(Rectangle())
@@ -92,7 +122,7 @@ struct GlassRim: View {
   let radius: CGFloat
   var body: some View {
     let s = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    s.fill(Color.white.opacity(0.04))
+    s.fill(Color.white.opacity(0.07))
       .overlay(s.strokeBorder(LinearGradient(colors: [.white.opacity(0.85), .white.opacity(0.12), .white.opacity(0.05), .white.opacity(0.45)],
                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2))
       .overlay(s.inset(by: 1.2).strokeBorder(AngularGradient(colors: [.clear, .cyan.opacity(0.35), .clear, .pink.opacity(0.3), .clear, .yellow.opacity(0.25), .clear],
@@ -130,5 +160,18 @@ extension View {
   // Искривление того, что под линзой. Без шейдера в сборке или на iOS старше 17 картинка просто не искривляется.
   func liquidLens(center: CGPoint, size: CGSize, radius: CGFloat, on: Bool) -> some View {
     modifier(LensFX(cx: center.x, cy: center.y, lw: size.width, lh: size.height, radius: radius, on: on ? 1 : 0))
+  }
+}
+
+// Шейдер собирается при первом использовании, и раньше первый захват линзы подвисал.
+// Крошечный невидимый кусочек с включённым шейдером заранее прогревает его, когда переключатель появляется на экране.
+struct LensWarmup: View {
+  var body: some View {
+    Color.white.opacity(0.01)
+      .frame(width: 4, height: 4)
+      .modifier(LensFX(cx: 2, cy: 2, lw: 4, lh: 4, radius: 1, on: 1))
+      .opacity(0.02)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }

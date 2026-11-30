@@ -32,15 +32,22 @@ struct LessonHead: View {
       let long = l.s.components(separatedBy: " ").contains { $0.count > 13 }
       Text(l.s).font(.d(long ? 22 : 27, 700)).lineSpacing(2).foregroundColor(C.fg).fixedSize(horizontal: false, vertical: true)
       if !l.tch.isEmpty || !l.r.isEmpty {
-        FlowRow(spacing: 14) {
-          if !l.tch.isEmpty { Text(l.tch).font(.b(15)).foregroundColor(C.muted) }
-          if !l.r.isEmpty { Text("ауд. " + l.r).font(.b(15)).foregroundColor(C.fg) }
+        // Преподаватель и аудитория в строку, а если не влезают, то друг под другом.
+        // Раньше перенос считался неверно, и аудитория уезжала под кнопку ниже.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 14) { tchRoom(l) }
+          VStack(alignment: .leading, spacing: 4) { tchRoom(l) }
         }
       }
       if !l.was.isEmpty { Text("Вместо: " + l.was).font(.b(13)).foregroundColor(C.muted) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
+}
+
+@ViewBuilder func tchRoom(_ l: Lesson) -> some View {
+  if !l.tch.isEmpty { Text(l.tch).font(.b(15)).foregroundColor(C.muted).fixedSize() }
+  if !l.r.isEmpty { Text("ауд. " + l.r).font(.b(15)).foregroundColor(C.fg).fixedSize() }
 }
 
 // Кнопка заметки под парой
@@ -270,12 +277,12 @@ struct Seg: View {
   @Binding var value: String
   var body: some View {
     let idx = items.firstIndex { $0.0 == value } ?? 0
-    Lens(count: items.count, index: idx, height: 40, radius: 20, onPick: { i in Haptic.pick(); value = items[i].0 }) { i, sel in
-      Text(items[i].1).font(.b(14, sel ? 600 : 500)).foregroundColor(sel ? C.bg : C.muted)
+    Lens(count: items.count, index: idx, height: 40, radius: 20, fill: { _ in C.fg.opacity(0.13) }, onPick: { i in Haptic.pick(); value = items[i].0 }) { i, sel in
+      Text(items[i].1).font(.b(14, sel ? 650 : 500)).foregroundColor(sel ? C.fg : C.muted)
         .lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4)
     }
     .padding(3)
-    .glass(Capsule())
+    .glassBack(Capsule())
   }
 }
 

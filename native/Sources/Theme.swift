@@ -230,6 +230,9 @@ extension View {
       self.background(s.fill(C.fg.opacity(0.06))).overlay(s.stroke(C.fg.opacity(0.25), lineWidth: 1))
     }
   }
+  // Стекло подложкой, а не обёрткой: обёртка из стекла обрезает всё, что выходит за её край,
+  // и у линзы пропадали верх и низ
+  func glassBack<S: Shape>(_ s: S) -> some View { background { s.fill(Color.clear).glass(s) } }
   func rise(_ i: Int, _ on: Bool = true) -> some View { modifier(Rise(i: i, on: on)) }
   func card(_ r: CGFloat = 16, border: Color = C.line, width: CGFloat = 1) -> some View {
     self.background(RoundedRectangle(cornerRadius: r, style: .continuous).fill(C.surface))

@@ -222,11 +222,11 @@ struct EditorMain: View {
         Spacer()
         Tag(text: WEEKS[wt] ?? "", style: .prac)
       }
-      Lens(count: 6, index: wd(d), height: 40, radius: 20, onPick: { i in flip(to: addDays(mon, i)) }) { i, sel in
-        Text(DSHORT[i] + " \(dnum(addDays(mon, i)))").font(.b(14, sel ? 600 : 500)).lineLimit(1).minimumScaleFactor(0.7)
-          .foregroundColor(sel ? C.bg : C.muted)
+      Lens(count: 6, index: wd(d), height: 40, radius: 20, fill: { _ in C.fg.opacity(0.13) }, onPick: { i in flip(to: addDays(mon, i)) }) { i, sel in
+        Text(DSHORT[i] + " \(dnum(addDays(mon, i)))").font(.b(14, sel ? 650 : 500)).lineLimit(1).minimumScaleFactor(0.7)
+          .foregroundColor(sel ? C.fg : C.muted)
       }
-      .padding(3).glass(Capsule())
+      .padding(3).glassBack(Capsule())
     }
     .padding(14).card(20)
   }

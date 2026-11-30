@@ -121,7 +121,7 @@ struct FullView: View {
     let mon = mondayOf(nav.sel), nd = shownDays(sc, mon), today = day0(t)
     let idx = max(0, min(nd - 1, daysBetween(mon, nav.sel)))
     return Lens(count: nd, index: idx, height: 58, radius: 18,
-                fill: { store.dayHasNote(addDays(mon, $0)) ? C.note : C.fg },
+                fill: { store.dayHasNote(addDays(mon, $0)) ? C.note.opacity(0.22) : C.fg.opacity(0.13) },
                 disabled: { sc.beforeStart(addDays(mon, $0)) },
                 onPick: { i in withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { nav.sel = addDays(mon, i) } }) { i, sel in
       let d = addDays(mon, i)
@@ -129,15 +129,15 @@ struct FullView: View {
       let lbl = c > 0 ? "\(c) п." : !its.isEmpty ? (KSHORT[its[0].kind ?? "other"] ?? "") : "·"
       let isToday = d == today, hn = store.dayHasNote(d)
       VStack(spacing: 1) {
-        Text(DSHORT[i]).font(.b(12, 600)).foregroundColor(sel ? C.bg.opacity(0.75) : (hn ? C.note : (isToday ? C.fg : C.muted)))
-        Text("\(dnum(d))").font(.m(17, 700)).monospacedDigit().foregroundColor(sel ? C.bg : (hn ? C.note : C.fg.opacity(isToday ? 1 : 0.8)))
-          .underline(isToday && !sel)
-        Text(lbl).font(.b(11)).monospacedDigit().foregroundColor(sel ? C.bg.opacity(0.75) : (hn ? C.note : C.muted))
+        // Как вкладки в Telegram: выбранный день и всё, что под линзой, светлое; остальные приглушены
+        Text(DSHORT[i]).font(.b(12, sel ? 700 : 600)).foregroundColor(hn ? C.note : (sel ? C.fg : C.muted))
+        Text("\(dnum(d))").font(.m(17, sel ? 800 : 600)).monospacedDigit().foregroundColor(hn ? C.note : (sel ? C.fg : C.muted))
+          .underline(isToday)
+        Text(lbl).font(.b(11, sel ? 600 : 400)).monospacedDigit().foregroundColor(hn ? C.note.opacity(0.85) : (sel ? C.fg.opacity(0.85) : C.muted.opacity(0.8)))
       }
-      .background { if hn && !sel { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(C.noteSoft).frame(width: 46, height: 56) } }
     }
     .padding(3)
-    .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .glassBack(RoundedRectangle(cornerRadius: 22, style: .continuous))
   }
 
   // ---------- Дни ----------
