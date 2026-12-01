@@ -120,7 +120,8 @@ struct FullView: View {
   func strip(_ sc: Sched, _ t: Date) -> some View {
     let mon = mondayOf(nav.sel), nd = shownDays(sc, mon), today = day0(t)
     let idx = max(0, min(nd - 1, daysBetween(mon, nav.sel)))
-    return Lens(count: nd, index: idx, height: 58, radius: 18,
+    // Форма как у панели вкладок Telegram: полоса-капсула и выбранный день тоже капсулой
+    return Lens(count: nd, index: idx, height: 58, radius: 29,
                 fill: { store.dayHasNote(addDays(mon, $0)) ? C.note.opacity(0.22) : C.fg.opacity(0.13) },
                 disabled: { sc.beforeStart(addDays(mon, $0)) },
                 onPick: { i in withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { nav.sel = addDays(mon, i) } }) { i, sel in
@@ -136,8 +137,8 @@ struct FullView: View {
         Text(lbl).font(.b(11, sel ? 600 : 400)).monospacedDigit().foregroundColor(hn ? C.note.opacity(0.85) : (sel ? C.fg.opacity(0.85) : C.muted.opacity(0.8)))
       }
     }
-    .padding(3)
-    .glassBack(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    .padding(4)
+    .glassBack(Capsule())
   }
 
   // ---------- Дни ----------
