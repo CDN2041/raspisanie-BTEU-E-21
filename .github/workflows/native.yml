@@ -1,6 +1,11 @@
 name: Native
 on:
   workflow_dispatch:
+    inputs:
+      shots:
+        description: "Сделать скриншоты"
+        type: boolean
+        default: true
   push:
     branches: [native]
     paths: ["native/**", ".github/workflows/native.yml"]
@@ -11,7 +16,8 @@ concurrency:
   group: native
   cancel-in-progress: true
 jobs:
-  build:
+  # Сначала только IPA: он готов минут через 10, проверки идут потом отдельно
+  ipa:
     # Mac на ARM у GitHub часто заняты; Intel-сборщик свободнее
     runs-on: ${{ vars.NATIVE_RUNNER || 'macos-15-intel' }}
     steps:
@@ -29,20 +35,6 @@ jobs:
           curl -sSLf -o GolosText.ttf "$B/golostext/GolosText%5Bwght%5D.ttf"
           curl -sSLf -o Unbounded.ttf "$B/unbounded/Unbounded%5Bwght%5D.ttf"
           curl -sSLf -o JetBrainsMono.ttf "$B/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"
-      - name: Build simulator
-        run: native/build.sh iphonesimulator
-      - name: Save test
-        continue-on-error: true
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: native/savetest.sh
-      - name: Screenshots
-        continue-on-error: true
-        timeout-minutes: 12
-        run: native/shots.sh
-      - name: Watch screenshots
-        continue-on-error: true
-        timeout-minutes: 12
-        run: native/watchshots.sh
       - name: Build IPA
         env: { BUILD_N: "${{ github.run_number }}" }
         run: native/build.sh iphoneos
@@ -50,5 +42,45 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete native --yes --cleanup-tag || true
-          gh release create native native/pary-native.ipa $(ls native/build/shots/*.png native/build/shots/*.txt 2>/dev/null) --prerelease --target native \
+          gh release create native native/pary-native.ipa --prerelease --target native \
             --title "Пары Е-21 нативная (тест)" --notes "Сборка ${{ github.run_number }}. Тестовая нативная версия для iPad, iPhone и Apple Watch."
+
+  # Проверки после выхода IPA: тест сохранения редактора всегда, скриншоты только при запуске вручную
+  checks:
+    needs: ipa
+    runs-on: ${{ vars.NATIVE_RUNNER || 'macos-15-intel' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -downloadComponent MetalToolchain || true
+      - name: Fonts
+        run: |
+          mkdir -p native/build/fonts && cd native/build/fonts
+          B=https://github.com/google/fonts/raw/main/ofl
+          curl -sSLf -o GolosText.ttf "$B/golostext/GolosText%5Bwght%5D.ttf"
+          curl -sSLf -o Unbounded.ttf "$B/unbounded/Unbounded%5Bwght%5D.ttf"
+          curl -sSLf -o JetBrainsMono.ttf "$B/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"
+      - name: Build simulator
+        run: native/build.sh iphonesimulator
+      - name: Save test
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: native/savetest.sh
+      - name: Screenshots
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.shots }}
+        continue-on-error: true
+        timeout-minutes: 12
+        run: native/shots.sh
+      - name: Watch screenshots
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.shots }}
+        continue-on-error: true
+        timeout-minutes: 12
+        run: native/watchshots.sh
+      - name: Upload
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          F=$(ls native/build/shots/*.png native/build/shots/*.txt 2>/dev/null || true)
+          if [ -n "$F" ]; then gh release upload native $F --clobber; else echo "нечего загружать"; fi
