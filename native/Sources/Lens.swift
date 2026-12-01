@@ -38,7 +38,9 @@ struct Lens<Item: View>: View {
     let x = finger.map { min(max($0 - cw / 2, 0), w - cw) } ?? CGFloat(at) * cw
     let cx = x + cw / 2
     // Нажатая линза больше ячейки и чуть вытягивается по ходу движения, как капля
-    let lw = cw * (held ? 1.24 + stretch : 1), lh = height * (held ? 1.34 - stretch * 0.6 : 1)
+    // Форма как в Telegram: вытянутая по горизонтали капсула, чуть выше полоски и заметно шире ячейки
+    let lh = height * (held ? 1.2 - stretch * 0.5 : 1)
+    let lw = held ? max(cw * 1.45, lh * 1.65) * (1 + stretch) : cw
     let pad = height * 0.25 // запас сверху и снизу, чтобы линза могла выходить за полоску
     ZStack(alignment: .topLeading) {
       // Плашка выбора в покое. Пока держишь, её роль играет линза
@@ -56,7 +58,7 @@ struct Lens<Item: View>: View {
             ZStack(alignment: .topLeading) {
               Rectangle()
               if held {
-                RoundedRectangle(cornerRadius: min(lh / 2, radius * 1.35), style: .continuous)
+                RoundedRectangle(cornerRadius: (held ? lh / 2 : radius), style: .continuous)
                   .frame(width: lw, height: lh)
                   .offset(x: cx - lw / 2, y: (height - lh) / 2)
                   .blendMode(.destinationOut)
@@ -67,7 +69,7 @@ struct Lens<Item: View>: View {
         if held {
           row { _ in true }
             .mask(alignment: .topLeading) {
-              RoundedRectangle(cornerRadius: min(lh / 2, radius * 1.35), style: .continuous)
+              RoundedRectangle(cornerRadius: (held ? lh / 2 : radius), style: .continuous)
                 .frame(width: lw, height: lh)
                 .offset(x: cx - lw / 2, y: (height - lh) / 2)
             }
@@ -75,10 +77,10 @@ struct Lens<Item: View>: View {
       }
       .padding(.vertical, pad)
       .liquidLens(center: CGPoint(x: cx, y: pad + height / 2), size: CGSize(width: lw, height: lh),
-                  radius: min(lh / 2, radius * 1.35), on: held)
+                  radius: (held ? lh / 2 : radius), on: held)
 
       // Верхний слой: само стекло. Кромка с бликом, тень, лёгкая подсветка
-      GlassRim(radius: min(lh / 2, radius * 1.35))
+      GlassRim(radius: (held ? lh / 2 : radius))
         .frame(width: lw, height: lh)
         .offset(x: cx - lw / 2, y: pad + (height - lh) / 2)
         .opacity(held ? 1 : 0)
