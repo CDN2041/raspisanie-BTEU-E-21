@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>ru</string>
-  <key>CFBundleDisplayName</key><string>Пары Е-21</string>
+  <key>CFBundleDisplayName</key><string>Schedule</string>
   <key>CFBundleName</key><string>ParyWidget</string>
   <key>CFBundleExecutable</key><string>ParyWidget</string>
   <key>CFBundleIdentifier</key><string>by.cdn2041.pary.widget</string>
