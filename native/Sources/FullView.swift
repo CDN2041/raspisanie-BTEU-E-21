@@ -121,23 +121,20 @@ struct FullView: View {
     let mon = mondayOf(nav.sel), nd = shownDays(sc, mon), today = day0(t)
     let idx = max(0, min(nd - 1, daysBetween(mon, nav.sel)))
     // Форма как у панели вкладок Telegram: полоса-капсула и выбранный день тоже капсулой
-    return Lens(count: nd, index: idx, height: 58, radius: 29,
+    return Lens(count: nd, index: idx, height: 48, radius: 24,
                 fill: { store.dayHasNote(addDays(mon, $0)) ? C.note.opacity(0.22) : C.fg.opacity(0.13) },
                 disabled: { sc.beforeStart(addDays(mon, $0)) },
                 onPick: { i in withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { nav.sel = addDays(mon, i) } }) { i, sel in
       let d = addDays(mon, i)
-      let c = sc.active(sc.lessonsFor(d)).count, its = sc.itemsFor(d)
-      let lbl = c > 0 ? "\(c) п." : !its.isEmpty ? (KSHORT[its[0].kind ?? "other"] ?? "") : "·"
       let isToday = d == today, hn = store.dayHasNote(d)
       VStack(spacing: 1) {
         // Как вкладки в Telegram: выбранный день и всё, что под линзой, светлое; остальные приглушены
-        Text(DSHORT[i]).font(.b(12, sel ? 700 : 600)).foregroundColor(hn ? C.note : (sel ? C.fg : C.muted))
-        Text("\(dnum(d))").font(.m(17, sel ? 800 : 600)).monospacedDigit().foregroundColor(hn ? C.note : (sel ? C.fg : C.muted))
+        Text(DSHORT[i]).font(.b(11, sel ? 700 : 600)).foregroundColor(hn ? C.note : (sel ? C.fg : C.muted))
+        Text("\(dnum(d))").font(.m(16, sel ? 800 : 600)).monospacedDigit().foregroundColor(hn ? C.note : (sel ? C.fg : C.muted))
           .underline(isToday)
-        Text(lbl).font(.b(11, sel ? 600 : 400)).monospacedDigit().foregroundColor(hn ? C.note.opacity(0.85) : (sel ? C.fg.opacity(0.85) : C.muted.opacity(0.8)))
       }
     }
-    .padding(4)
+    .padding(3)
     .glassBack(Capsule())
   }
 
