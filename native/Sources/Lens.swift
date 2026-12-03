@@ -39,8 +39,8 @@ struct Lens<Item: View>: View {
     let cx = x + cw / 2
     // Нажатая линза больше ячейки и чуть вытягивается по ходу движения, как капля
     // Форма как в Telegram: вытянутая по горизонтали капсула, чуть выше полоски и заметно шире ячейки
-    let lh = height * (held ? 1.2 - stretch * 0.5 : 1)
-    let lw = held ? max(cw * 1.45, lh * 1.65) * (1 + stretch) : cw
+    let lh = height * (held ? 1.38 - stretch * 0.5 : 1)
+    let lw = held ? max(cw * 1.6, lh * 1.65) * (1 + stretch) : cw
     let pad = height * 0.25 // запас сверху и снизу, чтобы линза могла выходить за полоску
     ZStack(alignment: .topLeading) {
       // Плашка выбора в покое. Пока держишь, её роль играет линза
