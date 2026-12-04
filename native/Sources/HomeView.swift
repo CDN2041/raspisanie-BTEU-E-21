@@ -111,6 +111,21 @@ struct HomeView: View {
       .buttonStyle(Press(scale: 0.98))
       .rise(9, first)
 
+      // Свои пропуски: даты, всего, лекции и практики, по званию преподавателя
+      Button { Haptic.tap(); nav.nki = true } label: {
+        HStack(spacing: 8) {
+          Text("Н").font(.b(14, 800)).foregroundColor(C.warn)
+          Text("Пропуски").font(.b(15, 600)).foregroundColor(C.fg)
+          if !store.nki.isEmpty {
+            Text("\(store.nki.count)").font(.m(14, 700)).foregroundColor(C.warn)
+          }
+        }
+        .frame(maxWidth: .infinity).padding(15)
+        .glass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      }
+      .buttonStyle(Press(scale: 0.98))
+      .rise(10, first)
+
       VersionFooter()
     }
   }

@@ -37,12 +37,17 @@ final class Store: ObservableObject {
   private var raw: [String: Any]?
   private var lastFetch = Date.distantPast
   private let ud = Shared.store
-  static let NKEY = "pary-notes-v1", SKEY = "pary-settings-v1"
+  static let NKEY = "pary-notes-v1", SKEY = "pary-settings-v1", MKEY = "pary-e21-nki"
+  // Свои пропуски («н»): ключ как у заметок, внутри предмет, тип и преподаватель на момент отметки,
+  // чтобы статистика не менялась, если потом поправят расписание
+  @Published private(set) var nki: [String: [String: String]] = [:]
 
   init() {
     moveToGroup()
     if let s = ud.string(forKey: Store.NKEY), let d = s.data(using: .utf8),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: String] { notes = o }
+    if let s = ud.string(forKey: Store.MKEY), let d = s.data(using: .utf8),
+       let o = try? JSONSerialization.jsonObject(with: d) as? [String: [String: String]] { nki = o }
     if let s = ud.string(forKey: Store.SKEY), let d = s.data(using: .utf8),
        let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { applySettings(o) }
     p2 = Shared.p2
@@ -72,7 +77,7 @@ final class Store: ObservableObject {
   }
 
   private func applySettings(_ o: [String: Any]) {
-    ui = (o["ui"] as? String) == "old" ? "old" : "new"
+    ui = "new" // выбор экрана при открытии убран: всегда «Сейчас»
     let t = o["theme"] as? String ?? "system"
     theme = ["dark", "light"].contains(t) ? t : "system"
   }
@@ -131,6 +136,21 @@ final class Store: ObservableObject {
   // ---------- Заметки и настройки ----------
   func note(_ d: Date, _ l: Lesson) -> String? { canNote(l) ? notes[noteKey(d, l)] : nil }
   func dayHasNote(_ d: Date) -> Bool { noteDays.contains(key(d)) }
+  func isN(_ d: Date, _ l: Lesson) -> Bool { nki[noteKey(d, l)] != nil }
+  func toggleN(_ d: Date, _ l: Lesson) {
+    let k = noteKey(d, l)
+    if nki[k] != nil { nki.removeValue(forKey: k) }
+    else {
+      let time = l.kind != nil ? l.time : (sched?.pairTime(l.p).0 ?? "")
+      nki[k] = ["s": l.s, "t": l.kind ?? l.t, "tch": l.tch, "p": l.kind != nil ? "" : "\(l.p)", "time": time]
+    }
+    if Shot.on { return }
+    if let d = try? JSONSerialization.data(withJSONObject: nki), let s = String(data: d, encoding: .utf8) { ud.set(s, forKey: Store.MKEY) }
+  }
+  func removeN(_ k: String) {
+    nki.removeValue(forKey: k)
+    if let d = try? JSONSerialization.data(withJSONObject: nki), let s = String(data: d, encoding: .utf8) { ud.set(s, forKey: Store.MKEY) }
+  }
   func setNote(_ k: String, _ v: String?) {
     let t = v?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     if t.isEmpty { notes.removeValue(forKey: k) } else { notes[k] = t }

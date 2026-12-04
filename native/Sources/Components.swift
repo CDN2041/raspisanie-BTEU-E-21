@@ -141,7 +141,20 @@ struct LessonCard: View {
     .padding(.trailing, canNote(l) ? 26 : 0)
     .card(16, border: isNow ? C.live : C.line, width: isNow ? 2 : 1)
     .overlay(alignment: .topTrailing) { pen(nt) }
-    .opacity(l.cancel ? 0.55 : (isPast && nt == nil ? 0.45 : 1))
+    .overlay(alignment: .bottomTrailing) { if store.isN(d, l) { NMark().padding(12) } }
+    .opacity(l.cancel ? 0.55 : (isPast && nt == nil && !store.isN(d, l) ? 0.45 : 1))
+    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .contextMenu {
+      if !l.cancel {
+        Button { Haptic.tap(); withAnimation { store.toggleN(d, l) } } label: {
+          if store.isN(d, l) { Label("Убрать «н»", systemImage: "xmark.circle") }
+          else { Label("Отметить «н»", systemImage: "person.crop.circle.badge.xmark") }
+        }
+      }
+      if canNote(l) {
+        Button { nav.openNote(d, l) } label: { Label(nt == nil ? "Заметка" : "Изменить заметку", systemImage: "pencil") }
+      }
+    }
   }
   @ViewBuilder func pen(_ nt: String?) -> some View {
     if canNote(l) {
@@ -346,5 +359,14 @@ struct SyncSchedule: ViewModifier {
         try? await Task.sleep(nanoseconds: 300 * 1_000_000_000)
       }
     }
+  }
+}
+
+// Метка пропуска на карточке
+struct NMark: View {
+  var body: some View {
+    Text("Н").font(.b(13, 800)).foregroundColor(C.warn)
+      .frame(width: 26, height: 26)
+      .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(C.warn.opacity(0.16)))
   }
 }

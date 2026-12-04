@@ -13,6 +13,7 @@ final class Nav: ObservableObject {
   @Published var calendar = false
   @Published var editor = false
   @Published var note: NoteRef? = nil
+  @Published var nki = false
   @Published var sel: Date = day0(Shot.now ?? Date())
 
   func openNote(_ d: Date, _ l: Lesson) {
@@ -56,6 +57,9 @@ struct RootView: View {
     }
     .sheet(item: $nav.note) { r in
       NoteSheet(ref: r).environmentObject(store).environmentObject(nav).preferredColorScheme(store.colorScheme).id(store.theme)
+    }
+    .sheet(isPresented: $nav.nki) {
+      NkiSheet().environmentObject(store).environmentObject(nav).preferredColorScheme(store.colorScheme).id(store.theme)
     }
     .sheet(isPresented: $nav.calendar) {
       CalendarSheet().environmentObject(store).environmentObject(nav).preferredColorScheme(store.colorScheme).id(store.theme)

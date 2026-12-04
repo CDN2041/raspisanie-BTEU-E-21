@@ -24,13 +24,6 @@ struct SettingsSheet: View {
     VStack(alignment: .leading, spacing: 18) {
       Text("Настройки").font(.d(19, 500)).foregroundColor(C.fg)
       VStack(alignment: .leading, spacing: 8) {
-        Eyebrow(text: "При открытии")
-        Seg(items: [("new", "Экран «Сейчас»"), ("old", "Всё расписание")], value: Binding(get: { store.ui }, set: { v in
-          store.ui = v; store.saveSettings()
-          if v == "old" { nav.path = [] }
-        }))
-      }
-      VStack(alignment: .leading, spacing: 8) {
         Eyebrow(text: "Тема")
         Seg(items: [("system", "Как в системе"), ("dark", "Тёмная"), ("light", "Светлая")], value: Binding(get: { store.theme }, set: { v in
           store.theme = v; store.saveSettings()
@@ -47,7 +40,7 @@ struct SettingsSheet: View {
       }
     }
     .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 12)
-    .sheetLook([.height(470)])
+    .sheetLook([.height(400)])
   }
 }
 
