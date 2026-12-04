@@ -141,6 +141,7 @@ struct LessonCard: View {
     .padding(.trailing, canNote(l) ? 26 : 0)
     .card(16, border: isNow ? C.live : C.line, width: isNow ? 2 : 1)
     .overlay(alignment: .topTrailing) { pen(nt) }
+    .overlay { if l.cancel { CrossLine(radius: 16) } }
     .overlay(alignment: .bottomTrailing) { if store.isN(d, l) { NMark().padding(12) } }
     .opacity(l.cancel ? 0.55 : (isPast && nt == nil && !store.isN(d, l) ? 0.45 : 1))
     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -181,7 +182,7 @@ struct CardBody<Extra: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       Tags(list: tags(l, d))
-      Text(l.s).font(.b(16, 600)).foregroundColor(C.fg).strikethrough(l.cancel).fixedSize(horizontal: false, vertical: true)
+      Text(l.s).font(.b(16, 600)).foregroundColor(C.fg).fixedSize(horizontal: false, vertical: true)
       if !l.tch.isEmpty { Text(l.tch).font(.b(14)).foregroundColor(C.muted) }
       if !l.was.isEmpty { Text("Вместо: " + l.was).font(.b(12)).foregroundColor(C.muted) }
       if !l.r.isEmpty { (Text("ауд. ").font(.b(12)).foregroundColor(C.muted) + Text(l.r).font(.m(13)).foregroundColor(C.fg)) }
@@ -368,5 +369,21 @@ struct NMark: View {
     Text("Н").font(.b(13, 800)).foregroundColor(C.warn)
       .frame(width: 26, height: 26)
       .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(C.warn.opacity(0.16)))
+  }
+}
+
+// Отменённая пара: белая линия через всю карточку, из левого верхнего угла в правый нижний
+struct CrossLine: View {
+  let radius: CGFloat
+  var body: some View {
+    GeometryReader { g in
+      Path { p in
+        p.move(to: CGPoint(x: 0, y: 0))
+        p.addLine(to: CGPoint(x: g.size.width, y: g.size.height))
+      }
+      .stroke(C.fg, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+    }
+    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    .allowsHitTesting(false)
   }
 }

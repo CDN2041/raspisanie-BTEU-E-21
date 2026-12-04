@@ -449,7 +449,7 @@ struct ECardView<Acts: View>: View {
       }.frame(width: 62, alignment: .leading)
       VStack(alignment: .leading, spacing: 4) {
         if !tags.isEmpty { Tags(list: tags) }
-        if let s { Text(s).font(.b(16, 600)).foregroundColor(C.fg).strikethrough(faded && note == "Только в этот день").fixedSize(horizontal: false, vertical: true) }
+        if let s { Text(s).font(.b(16, 600)).foregroundColor(C.fg).fixedSize(horizontal: false, vertical: true) }
         if !tch.isEmpty { Text(tch).font(.b(14)).foregroundColor(C.muted) }
         if !r.isEmpty { Text("ауд. ").font(.b(12)).foregroundColor(C.muted) + Text(r).font(.m(13)).foregroundColor(C.fg) }
         if let note { Text(note).font(.b(13)).foregroundColor(C.muted) }
@@ -463,6 +463,7 @@ struct ECardView<Acts: View>: View {
     .overlay(alignment: .topTrailing) {
       if onTap != nil { Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundColor(C.muted).padding(16) }
     }
+    .overlay { if faded && note == "Только в этот день" { CrossLine(radius: 16) } }
     .opacity(faded ? 0.6 : 1)
     .contentShape(Rectangle())
     .onTapGesture { if let onTap { Haptic.tap(); onTap() } }
