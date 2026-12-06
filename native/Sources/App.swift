@@ -135,3 +135,32 @@ extension UINavigationController: UIGestureRecognizerDelegate {
   }
   public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
 }
+
+// Панель навигации спрятана, а с ней iOS отключает свайп от левого края.
+// Возвращаем его: свайп работает, когда есть куда вернуться.
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+  override open func viewDidLoad() {
+    super.viewDidLoad()
+    interactivePopGestureRecognizer?.delegate = self
+  }
+  public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+    viewControllers.count > 1
+  }
+  public func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool {
+    g == interactivePopGestureRecognizer
+  }
+}
+
+// Свайп от левого края закрывает полноэкранный экран (редактор)
+struct EdgeBack: ViewModifier {
+  let action: () -> Void
+  func body(content: Content) -> some View {
+    content.overlay(alignment: .leading) {
+      Color.clear.frame(width: 22).contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 12).onEnded { v in
+          if v.translation.width > 70 && abs(v.translation.height) < 80 { Haptic.tap(); action() }
+        })
+    }
+  }
+}
+extension View { func edgeBack(_ a: @escaping () -> Void) -> some View { modifier(EdgeBack(action: a)) } }

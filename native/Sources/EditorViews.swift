@@ -31,6 +31,7 @@ struct EditorRoot: View {
           .onTapGesture { ed.toast = nil }
       }
     }
+    .edgeBack { dismiss() }
     .task { await ed.open(store: store) }
     .fullScreenCover(isPresented: $web, onDismiss: { Task { await ed.open(store: store); await store.fetch(force: true) } }) {
       EditorView().environmentObject(store)
