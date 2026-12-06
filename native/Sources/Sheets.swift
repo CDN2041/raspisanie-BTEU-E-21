@@ -293,7 +293,7 @@ struct LiveSettings: View {
           Text(msg ?? "На экране блокировки, в Dynamic Island и на часах").font(.b(12)).foregroundColor(msg == nil ? C.muted : C.note)
         }
       }
-      .tint(C.fg)
+      .tint(.green)
       Btn(title: "Показать сейчас") {
         Task {
           if !Live.allowed { msg = "Эфиры выключены в настройках iPhone"; return }

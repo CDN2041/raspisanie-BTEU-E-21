@@ -188,9 +188,9 @@ struct LessonForm: View {
           field("Аудитория", $l.r, ed.suggestions { $0.r }, mono: true)
         }
         Section {
-          Toggle("Начинается не с начала семестра", isOn: $hasFrom.animation())
+          Toggle("Начинается не с начала семестра", isOn: $hasFrom.animation()).tint(.green)
           if hasFrom { DatePicker("С какого дня", selection: $from, displayedComponents: .date).environment(\.locale, Locale(identifier: "ru_RU")) }
-          Toggle("Заканчивается раньше конца семестра", isOn: $hasTo.animation())
+          Toggle("Заканчивается раньше конца семестра", isOn: $hasTo.animation()).tint(.green)
           if hasTo { DatePicker("Последний день", selection: $to, displayedComponents: .date).environment(\.locale, Locale(identifier: "ru_RU")) }
         }
         if let err { Section { Text(err).foregroundColor(C.warn) } }

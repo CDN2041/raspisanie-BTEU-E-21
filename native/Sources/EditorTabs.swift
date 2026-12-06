@@ -180,7 +180,7 @@ struct GeneralTab: View {
       }
       section("Первый день занятий") {
         Toggle("Задан", isOn: Binding(get: { ed.start != nil }, set: { ed.setStart($0 ? (ed.start ?? Date()) : nil) }))
-          .font(.b(15)).tint(C.fg)
+          .font(.b(15)).tint(.green)
         if let s = ed.start {
           DatePicker("Дата", selection: Binding(get: { s }, set: { ed.setStart($0) }), displayedComponents: .date)
             .font(.b(15)).environment(\.locale, Locale(identifier: "ru_RU"))
@@ -240,14 +240,14 @@ struct GeneralTab: View {
           Text("Пятиминутки").font(.b(15, 600))
           Text("Только на этом устройстве. Выключи, и пара будет идти без перерыва").font(.b(12)).foregroundColor(C.muted)
         }
-      }.tint(C.fg)
+      }.tint(.green)
       if !store.noFive {
         Toggle(isOn: Binding(get: { hideFive == "1" }, set: { hideFive = $0 ? "1" : "" })) {
           VStack(alignment: .leading, spacing: 2) {
             Text("Скрывать в редакторе").font(.b(15, 600))
             Text("Только на этом устройстве. В приложении они останутся").font(.b(12)).foregroundColor(C.muted)
           }
-        }.tint(C.fg)
+        }.tint(.green)
       }
       ForEach(Array(ed.bells.enumerated()), id: \.offset) { i, b in
         VStack(alignment: .leading, spacing: 8) {
