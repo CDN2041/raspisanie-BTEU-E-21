@@ -134,20 +134,9 @@ extension UINavigationController: UIGestureRecognizerDelegate {
     interactivePopGestureRecognizer?.delegate = self
   }
   public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
-}
-
-// Панель навигации спрятана, а с ней iOS отключает свайп от левого края.
-// Возвращаем его: свайп работает, когда есть куда вернуться.
-extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
-  override open func viewDidLoad() {
-    super.viewDidLoad()
-    interactivePopGestureRecognizer?.delegate = self
-  }
-  public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-    viewControllers.count > 1
-  }
-  public func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool {
-    g == interactivePopGestureRecognizer
+  // Листание дней (страничный TabView) перехватывало свайп от края: пусть оно ждёт, пока свайп назад не откажется
+  public func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy o: UIGestureRecognizer) -> Bool {
+    g == interactivePopGestureRecognizer && viewControllers.count > 1 && o.view is UIScrollView
   }
 }
 
