@@ -155,7 +155,9 @@ struct LensFX: ViewModifier, Animatable {
           .float(0.04),                   // разница преломляемости цветов
           .float(on),
         ]),
-        maxSampleOffset: CGSize(width: lw, height: lh), isEnabled: on > 0.001)
+        // Запас выборки постоянный и шейдер не выключается: раньше слой с подписями
+        // пересобирался с другим запасом на каждом кадре и при нажатии, и подписи прыгали
+        maxSampleOffset: CGSize(width: 48, height: 48))
     } else { content }
   }
 }
