@@ -356,19 +356,15 @@ final class Editor: ObservableObject {
     lessons[i].to = last
     touched(); show("«\(l.s)» больше не идёт с \(dnum(d)) " + MON[mnum(d)])
   }
-  // Разовая правка: меняется только эта дата
-  func once(_ k: String, _ p: Int, _ v: ELesson) {
-    let bo = baseFor(pd(k)!)[p], co = changeOf(k, p)
+  // Одна правка на день, откуда бы она ни пришла («Изменить», «Заменить», «Другая пара»).
+  // Что получилось, решается сравнением с постоянной парой, а не прошлой правкой:
+  // совпало — правки нет; тот же предмет и преподаватель — «Изменено»; другой — замена; пары нет — доп. пара
+  func putDay(_ k: String, _ p: Int, _ v: ELesson) {
     var n = EChange(p: p); n.s = v.s; n.t = v.t; n.tch = v.tch; n.r = v.r
-    if let co, !co.cancel, !co.ed { n.was = co.was; setChange(k, p, n); show("Замена изменена"); return }
-    guard let bo else { return }
-    if edDiff(bo, n).isEmpty { setChange(k, p, nil); show("Как по расписанию"); return }
-    n.ed = true; setChange(k, p, n); show("Изменено только на этот день")
-  }
-  func substitute(_ k: String, _ p: Int, _ v: ELesson) {
-    let bs = baseFor(pd(k)!)[p]
-    var n = EChange(p: p); n.s = v.s; n.t = v.t; n.tch = v.tch; n.r = v.r; n.was = bs.map { short($0.s, $0.tch) } ?? ""
-    setChange(k, p, n); show(bs != nil ? "Замена поставлена" : "Пара добавлена на этот день")
+    guard let d = pd(k), let b = baseFor(d)[p] else { setChange(k, p, n); show("Пара добавлена на этот день"); return }
+    if edDiff(b, n).isEmpty { setChange(k, p, nil); show("Как по расписанию"); return }
+    if b.s == n.s && b.tch == n.tch { n.ed = true; setChange(k, p, n); show("Изменено только на этот день"); return }
+    n.was = short(b.s, b.tch); setChange(k, p, n); show("Замена поставлена")
   }
   // Постоянная пара: nil если всё хорошо, иначе текст ошибки
   func saveLesson(_ i: Int?, _ n: ELesson) -> String? {

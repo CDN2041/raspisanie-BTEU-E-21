@@ -131,8 +131,7 @@ struct PickSheet: View {
       v.r = c.r.filter { rooms.contains($0) }.joined(separator: ", ")
     } else { v.r = c.r.first ?? "" }
     switch mode {
-    case .once(let p): ed.once(k, p, v)
-    case .sub(let p): ed.substitute(k, p, v)
+    case .once(let p), .sub(let p): ed.putDay(k, p, v)
     case .addPermanent(let p, let w):
       v.d = wd(ed.date); v.p = p; v.w = w
       // На месте пары, которая закончилась, новая начинается с этого дня
