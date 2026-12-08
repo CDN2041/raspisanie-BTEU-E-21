@@ -354,12 +354,18 @@ struct CardsSheet: View {
               if !c.r.isEmpty { Text("ауд. " + c.r.joined(separator: " · ")).font(.m(13)).foregroundColor(C.muted) }
             }.padding(.vertical, 3)
           }
+          .listRowBackground(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(C.surface).padding(.vertical, 4))
+          .listRowSeparator(.hidden)
+          .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
           .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { Haptic.warn(); del = c } label: { Label("Удалить", systemImage: "trash") }
           }
         }
         if list.isEmpty { Text("Ничего не нашлось").foregroundColor(C.muted) }
       }
+      .listStyle(.plain)
+      .scrollContentBackground(.hidden)
+      .background(C.bg)
       .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Предмет, преподаватель, аудитория")
       .navigationTitle("Карточки пар").navigationBarTitleDisplayMode(.inline)
       .toolbar {
