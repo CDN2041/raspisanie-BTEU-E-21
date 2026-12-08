@@ -179,17 +179,7 @@ struct GeneralTab: View {
             value: Binding(get: { ed.curWeekType }, set: { ed.setWeekType($0) }))
         hint("Дальше недели чередуются сами.")
       }
-      section("Над и под чертой: выключить на срок") {
-        ForEach(Array(ed.weekOff.enumerated()), id: \.offset) { i, w in
-          HStack {
-            Text(dm(w["from"]) + " – " + dm(w["to"]) + ", все " + (w["as"] == "under" ? "под" : "над") + " чертой").font(.b(15)).foregroundColor(C.fg)
-            Spacer()
-            SmallBtn(title: "Убрать") { withAnimation { ed.removeWeekOff(i) } }
-          }
-        }
-        SmallBtn(title: "Выключить чередование", icon: "plus") { woff = true }
-        hint("На этот срок недели не чередуются: все считаются одной выбранной.")
-      }
+      weekOffCard
       section("Первый день занятий") {
         Toggle("Задан", isOn: Binding(get: { ed.start != nil }, set: { ed.setStart($0 ? (ed.start ?? Date()) : nil) }))
           .font(.b(15)).tint(.green)
@@ -307,6 +297,22 @@ struct GeneralTab: View {
   func weekRange() -> String {
     let mon = mondayOf(Date()), sat = addDays(mon, 5)
     return "\(dnum(mon))-\(dnum(sat)) " + MONF[mnum(sat)]
+  }
+  var weekOffCard: some View {
+    section("Над и под чертой: выключить на срок") {
+      ForEach(Array(ed.weekOff.enumerated()), id: \.offset) { i, w in weekOffRow(i, w) }
+      SmallBtn(title: "Выключить чередование", icon: "plus") { woff = true }
+      hint("На этот срок недели не чередуются: все считаются одной выбранной.")
+    }
+  }
+  func weekOffRow(_ i: Int, _ w: [String: String]) -> some View {
+    let side: String = w["as"] == "under" ? "под" : "над"
+    let label: String = dm(w["from"]) + " – " + dm(w["to"]) + ", все " + side + " чертой"
+    return HStack {
+      Text(label).font(.b(15)).foregroundColor(C.fg)
+      Spacer()
+      SmallBtn(title: "Убрать") { withAnimation { ed.removeWeekOff(i) } }
+    }
   }
   func dm(_ k: String?) -> String {
     guard let k, let d = pd(k) else { return "" }
