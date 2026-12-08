@@ -73,6 +73,7 @@ func isDateKey(_ s: String?) -> Bool { s?.range(of: #"^\d{4}-\d\d-\d\d$"#, optio
 // ---------- Расписание ----------
 final class Sched {
   let anchor: Date, anchorT: String, last: Date
+  var weekOff: [(from: String, to: String, as: String)] = [] // чередование выключено: на срок все недели одной
   let first: Date?
   var endAll: Date
   let pairs: [[String]]          // с единицы: pairs[1] это первая пара
@@ -93,6 +94,9 @@ final class Sched {
     var x = x0
     anchor = an
     anchorT = (x["anchorType"] as? String) == "over" ? "over" : "under"
+    for case let w as [String: Any] in x0["weekOff"] as? [Any] ?? [] {
+      if let f = w["from"] as? String, let t = w["to"] as? String { weekOff.append((f, t, (w["as"] as? String) == "under" ? "under" : "over")) }
+    }
     last = la
     endAll = la
     first = isDateKey(x["start"] as? String) ? pd(x["start"] as! String) : nil
@@ -157,6 +161,8 @@ final class Sched {
   }
 
   func weekType(_ d: Date) -> String {
+    let k = key(d)
+    if let w = weekOff.first(where: { k >= $0.from && k <= $0.to }) { return w.as }
     let even = ((weeksBetween(anchor, d) % 2) + 2) % 2 == 0
     return even ? anchorT : (anchorT == "under" ? "over" : "under")
   }

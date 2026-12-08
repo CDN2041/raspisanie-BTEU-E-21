@@ -153,6 +153,7 @@ struct GeneralTab: View {
   @ObservedObject var ed: Editor
   let openAlt: () -> Void
   @State private var cards = false
+  @State private var woff = false
   @State private var askAlt = false
   @State private var altKey = ""
   @State private var altErr: String? = nil
@@ -177,6 +178,17 @@ struct GeneralTab: View {
         Seg(items: [("over", "Над чертой"), ("under", "Под чертой")],
             value: Binding(get: { ed.curWeekType }, set: { ed.setWeekType($0) }))
         hint("Дальше недели чередуются сами.")
+      }
+      section("Над и под чертой: выключить на срок") {
+        ForEach(Array(ed.weekOff.enumerated()), id: \.offset) { i, w in
+          HStack {
+            Text(dm(w["from"]) + " – " + dm(w["to"]) + ", все " + (w["as"] == "under" ? "под" : "над") + " чертой").font(.b(15)).foregroundColor(C.fg)
+            Spacer()
+            SmallBtn(title: "Убрать") { withAnimation { ed.removeWeekOff(i) } }
+          }
+        }
+        SmallBtn(title: "Выключить чередование", icon: "plus") { woff = true }
+        hint("На этот срок недели не чередуются: все считаются одной выбранной.")
       }
       section("Первый день занятий") {
         Toggle("Задан", isOn: Binding(get: { ed.start != nil }, set: { ed.setStart($0 ? (ed.start ?? Date()) : nil) }))
@@ -221,6 +233,7 @@ struct GeneralTab: View {
       if visits == nil && !Shot.on { if let v = await Visits.load() { visits = v } else { visitsFailed = true } }
     }
     .sheet(isPresented: $cards) { CardsSheet(ed: ed).preferredColorScheme(store.colorScheme) }
+    .sheet(isPresented: $woff) { WeekOffForm(ed: ed).preferredColorScheme(store.colorScheme) }
     .alert("Редактор 2", isPresented: $askAlt) {
       SecureField(ed.altHasKey ? "Второй ключ" : "Новый второй ключ", text: $altKey)
       Button("Отмена", role: .cancel) {}
@@ -295,6 +308,10 @@ struct GeneralTab: View {
     let mon = mondayOf(Date()), sat = addDays(mon, 5)
     return "\(dnum(mon))-\(dnum(sat)) " + MONF[mnum(sat)]
   }
+  func dm(_ k: String?) -> String {
+    guard let k, let d = pd(k) else { return "" }
+    let f = DateFormatter(); f.locale = Locale(identifier: "ru_RU"); f.dateFormat = "d MMMM"; return f.string(from: d)
+  }
   func hint(_ t: String) -> some View { Text(t).font(.b(13)).foregroundColor(C.muted).fixedSize(horizontal: false, vertical: true) }
   func section<V: View>(_ title: String, @ViewBuilder _ c: () -> V) -> some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -314,6 +331,7 @@ struct CardsSheet: View {
   @Environment(\.dismiss) private var dismiss
   @State private var q = ""
   @State private var edit: CardRef? = nil
+  @State private var del: ECard? = nil
   var body: some View {
     NavigationStack {
       let words = q.lowercased().replacingOccurrences(of: "ё", with: "е").split(separator: " ").map(String.init)
@@ -330,6 +348,9 @@ struct CardsSheet: View {
               if !c.r.isEmpty { Text("ауд. " + c.r.joined(separator: " · ")).font(.m(13)).foregroundColor(C.muted) }
             }.padding(.vertical, 3)
           }
+          .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) { Haptic.warn(); del = c } label: { Label("Удалить", systemImage: "trash") }
+          }
         }
         if list.isEmpty { Text("Ничего не нашлось").foregroundColor(C.muted) }
       }
@@ -340,6 +361,12 @@ struct CardsSheet: View {
         ToolbarItem(placement: .primaryAction) { Button { edit = CardRef(c: nil) } label: { Image(systemName: "plus") } }
       }
       .sheet(item: $edit) { r in CardForm(ed: ed, c: r.c).preferredColorScheme(store.colorScheme) }
+      .confirmationDialog("Удалить карточку?", isPresented: Binding(get: { del != nil }, set: { if !$0 { del = nil } }), titleVisibility: .visible, presenting: del) { c in
+        Button("Удалить", role: .destructive) { withAnimation { ed.deleteCard(c.id) }; ed.show("Карточка удалена"); Haptic.ok() }
+      } message: { c in
+        let n = ed.lessonsWith(c.id)
+        Text(n == 0 ? "«\(c.s)» нигде не стоит в постоянном расписании." : "«\(c.s)» стоит в постоянном расписании (\(n) \(n == 1 ? "пара" : n < 5 ? "пары" : "пар")). Эти пары тоже удалятся. Замены на отдельные дни останутся.")
+      }
     }
     .tint(C.fg)
   }
@@ -354,6 +381,7 @@ struct CardForm: View {
   @State private var rooms: [String] = []
   @State private var newRoom = ""
   @State private var err: String? = nil
+  @State private var askDel = false
   var used: Bool { c.map { ed.usedCard($0.id) } ?? false }
   var body: some View {
     NavigationStack {
@@ -373,8 +401,14 @@ struct CardForm: View {
           }
         }
         if let err { Section { Text(err).foregroundColor(C.warn) } }
-        if let c, !used {
-          Section { Button("Удалить карточку", role: .destructive) { ed.deleteCard(c.id); ed.show("Карточка удалена"); Haptic.ok(); dismiss() } }
+        if let c {
+          Section { Button("Удалить карточку", role: .destructive) { Haptic.warn(); askDel = true } }
+            .confirmationDialog("Удалить карточку?", isPresented: $askDel, titleVisibility: .visible) {
+              Button("Удалить", role: .destructive) { ed.deleteCard(c.id); ed.show("Карточка удалена"); Haptic.ok(); dismiss() }
+            } message: {
+              let n = ed.lessonsWith(c.id)
+              Text(n == 0 ? "Карточка нигде не стоит в постоянном расписании." : "Она стоит в постоянном расписании (\(n) \(n == 1 ? "пара" : n < 5 ? "пары" : "пар")). Эти пары тоже удалятся.")
+            }
         }
       }
       .navigationTitle(c == nil ? "Новая карточка" : "Карточка пары").navigationBarTitleDisplayMode(.inline)
@@ -395,5 +429,41 @@ struct CardForm: View {
   func addRoom() {
     for x in splitR(newRoom) where !rooms.contains(x) { rooms.append(x) }
     newRoom = ""
+  }
+}
+
+// ---------- Выключить чередование над/под чертой на срок ----------
+struct WeekOffForm: View {
+  @ObservedObject var ed: Editor
+  @Environment(\.dismiss) private var dismiss
+  @State private var from = mondayOf(Date())
+  @State private var to = Calendar.current.date(byAdding: .day, value: 13, to: mondayOf(Date())) ?? Date()
+  @State private var asType = "over"
+  @State private var err: String? = nil
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          DatePicker("С какого дня", selection: $from, displayedComponents: .date)
+          DatePicker("По какой день", selection: $to, displayedComponents: .date)
+        }
+        Section("Все недели считать") {
+          Picker("", selection: $asType) { Text("Над чертой").tag("over"); Text("Под чертой").tag("under") }.pickerStyle(.segmented)
+        }
+        if let err { Section { Text(err).foregroundColor(C.warn) } }
+      }
+      .environment(\.locale, Locale(identifier: "ru_RU"))
+      .navigationTitle("Выключить чередование").navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Готово") {
+            if let e = ed.addWeekOff(from, to, asType) { err = e; Haptic.warn(); return }
+            ed.show("Чередование выключено на этот срок"); Haptic.ok(); dismiss()
+          }.fontWeight(.semibold)
+        }
+      }
+    }
+    .tint(C.fg)
   }
 }

@@ -260,10 +260,7 @@ struct EditorMain: View {
         if abs(dx) > 90, let to = neighbor(dx < 0 ? 1 : -1) { flip(to: to, from: t) }
         else { withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) { pageX = 0 } }
       })
-      Btn(title: "Новая пара", kind: .primary) {
-        form = FormRef(i: nil, l: { var l = ELesson(); l.d = wd(d); l.p = firstFree(wd(d)); l.t = "lec"; return l }())
-      }
-      Text("Нажмите на карточку, чтобы изменить пару в постоянном расписании. Кнопки под карточкой меняют только выбранный день.")
+      Text("«Редактировать» меняет пару в постоянном расписании. «Заменить» и «Удалить → только в этот день» меняют только выбранный день.")
         .font(.b(13)).foregroundColor(C.muted)
       changesList
     }
@@ -292,10 +289,6 @@ struct EditorMain: View {
       withAnimation(.spring(response: 0.46, dampingFraction: 0.86)) { pageX = 0; pageOn = 1 }
     }
   }
-  func firstFree(_ w: Int) -> Int {
-    for p in 1...max(1, ed.bells.count) where !ed.lessons.contains(where: { $0.d == w && $0.p == p }) { return p }
-    return 1
-  }
   func navBtn(_ icon: String, _ a: @escaping () -> Void) -> some View {
     Button { Haptic.tap(); a() } label: {
       Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundColor(C.fg).frame(width: 44, height: 44).glass(Circle())
@@ -316,14 +309,13 @@ struct EditorMain: View {
       let diff = ed.edDiff(b, c)
       ECardView(p: p, t0: t0, t1: t1, s: c.s, tch: c.tch, r: c.r, tags: typeTags(c.t) + [("Изменено", .sub)],
                 note: "Только в этот день" + (diff.isEmpty ? "" : ". Обычно: " + diff)) {
-        SmallBtn(title: "Изменить") { pick = .once(p) }
+        SmallBtn(title: "Заменить") { pick = .sub(p) }
         SmallBtn(title: "Вернуть как было") { withAnimation { ed.restore(k, p) } }
       }
     } else if let c, !c.cancel {
       ECardView(p: p, t0: t0, t1: t1, s: c.s, tch: c.tch, r: c.r, tags: typeTags(c.t) + [(b != nil ? "Замена" : "Доп. пара", .sub)],
                 note: (b != nil || !c.was.isEmpty) ? "Вместо: " + (c.was.isEmpty ? short(b!.s, b!.tch) : c.was) : nil) {
-        SmallBtn(title: "Изменить") { pick = .once(p) }
-        SmallBtn(title: "Другая пара") { pick = .sub(p) }
+        SmallBtn(title: "Заменить") { pick = .sub(p) }
         SmallBtn(title: b != nil ? "Вернуть как было" : "Убрать") { withAnimation { ed.restore(k, p) } }
       }
     } else {
@@ -341,9 +333,9 @@ struct EditorMain: View {
           let l = ed.lessons[i], later = !l.from.isEmpty && l.from > k, ended = !l.to.isEmpty && l.to < k
           let tg = typeTags(l.t) + (l.w != "all" ? [(WEEKS[l.w] ?? "", Tag.Style.mix)] : []) + fromTags(l)
           ECardView(p: p, t0: t0, t1: t1, s: l.s, tch: l.tch, r: l.r, tags: tg,
-                    note: later ? "В этот день ещё не идёт" : ended ? "Уже не идёт" : nil, faded: later || ended, onTap: { form = FormRef(i: i, l: l) }) {
+                    note: later ? "В этот день ещё не идёт" : ended ? "Уже не идёт" : nil, faded: later || ended) {
+            SmallBtn(title: "Редактировать") { form = FormRef(i: i, l: l) }
             if b == l {
-              SmallBtn(title: "Изменить на день") { pick = .once(p) }
               SmallBtn(title: "Заменить") { pick = .sub(p) }
               Menu {
                 Button { Haptic.tap(); withAnimation { ed.cancel(k, p) } } label: { Label("Только в этот день", systemImage: "calendar.badge.minus") }
@@ -458,12 +450,9 @@ struct ECardView<Acts: View>: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .padding(14).padding(.trailing, onTap != nil ? 22 : 0)
+    .padding(14)
     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(free ? Color.clear : C.surface))
     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(C.line, style: StrokeStyle(lineWidth: 1, dash: free || faded ? [4, 3] : [])))
-    .overlay(alignment: .topTrailing) {
-      if onTap != nil { Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundColor(C.muted).padding(16) }
-    }
     .overlay { if faded && note == "Только в этот день" { CrossLine(radius: 16) } }
     .opacity(faded ? 0.6 : 1)
     .contentShape(Rectangle())

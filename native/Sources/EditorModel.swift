@@ -297,6 +297,10 @@ final class Editor: ObservableObject {
 
   // ---------- Расчёт недели ----------
   func weekType(_ d: Date) -> String {
+    let k = key(d)
+    for case let w as [String: Any] in raw["weekOff"] as? [Any] ?? [] {
+      if let f = w["from"] as? String, let t = w["to"] as? String, k >= f, k <= t { return (w["as"] as? String) == "under" ? "under" : "over" }
+    }
     let an = (raw["anchor"] as? String).flatMap(pd) ?? d
     let a = (raw["anchorType"] as? String) == "over" ? "over" : "under"
     let even = ((weeksBetween(an, d) % 2) + 2) % 2 == 0

@@ -21,6 +21,20 @@ extension Editor {
   // ---------- Общее ----------
   var curWeekType: String { weekType(mondayOf(Date())) }
   func setWeekType(_ t: String) { raw["anchor"] = key(mondayOf(Date())); raw["anchorType"] = t; touched() }
+  // Чередование над/под чертой выключено на срок: все недели в нём считаются одной
+  var weekOff: [[String: String]] { (raw["weekOff"] as? [Any] ?? []).compactMap { $0 as? [String: String] } }
+  func addWeekOff(_ f: Date, _ t: Date, _ a: String) -> String? {
+    let fk = key(f), tk = key(t)
+    if tk < fk { return "Последний день раньше первого" }
+    if weekOff.contains(where: { !(tk < ($0["from"] ?? "") || fk > ($0["to"] ?? "")) }) { return "Этот срок пересекается с уже выключенным" }
+    raw["weekOff"] = (weekOff + [["from": fk, "to": tk, "as": a]]).sorted { ($0["from"] ?? "") < ($1["from"] ?? "") }
+    touched(); return nil
+  }
+  func removeWeekOff(_ i: Int) {
+    var w = weekOff; guard w.indices.contains(i) else { return }
+    w.remove(at: i); if w.isEmpty { raw["weekOff"] = nil } else { raw["weekOff"] = w }
+    touched()
+  }
   func setStart(_ d: Date?) { raw["start"] = d.map(key) ?? ""; touched() }
   func setEnd(_ d: Date) { raw["end"] = key(d); touched() }
 
@@ -80,8 +94,11 @@ extension Editor {
     return nil
   }
   func deleteCard(_ k0: String) {
-    raw["cards"] = ownCards.filter { (($0["s"] as? String ?? "") + "|" + ($0["tch"] as? String ?? "")) != k0 }; touched()
+    raw["cards"] = ownCards.filter { (($0["s"] as? String ?? "") + "|" + ($0["tch"] as? String ?? "")) != k0 }
+    lessons.removeAll { $0.s + "|" + $0.tch == k0 } // вместе с карточкой уходят её постоянные пары; замены на дни остаются
+    touched()
   }
+  func lessonsWith(_ k0: String) -> Int { lessons.filter { $0.s + "|" + $0.tch == k0 }.count }
   func roomSuggestions() -> [String] {
     var all = Set<String>()
     for l in lessons { splitR(l.r).forEach { all.insert($0) } }

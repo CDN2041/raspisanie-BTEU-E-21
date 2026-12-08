@@ -63,6 +63,10 @@ private fun truthy(v: Any?) = v == true || (v is Number && v.toInt() != 0)
 class Sched private constructor(x0: JSONObject, p2: Boolean, private val noFive: Boolean) {
   val anchor: LocalDate = pd(x0.getString("anchor"))!!
   val anchorT = if (x0.optString("anchorType") == "over") "over" else "under"
+  // Чередование выключено на срок: все недели в нём одной выбранной
+  val weekOff: List<Triple<String, String, String>> = x0.optJSONArray("weekOff")?.let { a ->
+    (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { Triple(it.optString("from"), it.optString("to"), if (it.optString("as") == "under") "under" else "over") } }
+  } ?: emptyList()
   val last: LocalDate = pd(x0.getString("end"))!!
   val first: LocalDate? = pd(x0.optString("start", ""))
   var endAll: LocalDate = last
@@ -141,6 +145,8 @@ class Sched private constructor(x0: JSONObject, p2: Boolean, private val noFive:
   }
 
   fun weekType(d: LocalDate): String {
+    val k = d.toString()
+    weekOff.firstOrNull { k >= it.first && k <= it.second }?.let { return it.third }
     val even = ((weeksBetween(anchor, d) % 2) + 2) % 2 == 0
     return if (even) anchorT else if (anchorT == "under") "over" else "under"
   }
