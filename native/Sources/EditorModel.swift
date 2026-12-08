@@ -382,11 +382,6 @@ final class Editor: ObservableObject {
     touched()
     return nil
   }
-  func clearPast() {
-    let today = key(Date())
-    for k in changes.keys where k < today { changes[k] = nil }
-    touched()
-  }
 
   // Все карточки: из справочника и из постоянного расписания, без повторов
   func allCards() -> [ECard] {

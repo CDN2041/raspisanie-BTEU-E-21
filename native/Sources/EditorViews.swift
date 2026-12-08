@@ -106,6 +106,7 @@ struct EditorMain: View {
   @State private var warm: Set<String> = [Shot.screen == "editor-gen" ? "gen" : Shot.screen == "editor-sess" ? "sess" : "week"]
   @State private var pick: PickMode? = nil
   @State private var form: FormRef? = nil
+  @State private var showPast = false
   @State private var forever: Int? = nil
   @State private var endAt: (Int, String)? = nil
   @State private var askClose = false
@@ -375,12 +376,14 @@ struct EditorMain: View {
   var changesList: some View {
     let ks: [String] = ed.changes.keys.sorted()
     let today = key(Date())
-    let rows: [(id: String, k: String, c: EChange)] = ks.flatMap { k in (ed.changes[k] ?? []).map { (id: k + "|\($0.p)", k: k, c: $0) } }
+    let nPast = ks.filter { $0 < today }.count
+    let rows: [(id: String, k: String, c: EChange)] = ks.filter { showPast || $0 >= today }.flatMap { k in (ed.changes[k] ?? []).map { (id: k + "|\($0.p)", k: k, c: $0) } }
     return VStack(alignment: .leading, spacing: 10) {
       HStack {
         Text("Все изменения").font(.d(19, 500)).foregroundColor(C.fg)
         Spacer()
-        if ks.contains(where: { $0 < today }) { SmallBtn(title: "Убрать прошедшие") { withAnimation { ed.clearPast() } } }
+        // Прошедшие только прячутся из списка: в расписании они остаются как были
+        if nPast > 0 { SmallBtn(title: showPast ? "Скрыть прошедшие" : "Показать прошедшие") { withAnimation { showPast.toggle() } } }
       }
       if rows.isEmpty { Text("Изменений нет").font(.b(15)).foregroundColor(C.muted).padding(.vertical, 8) }
       ForEach(rows, id: \.id) { row in
