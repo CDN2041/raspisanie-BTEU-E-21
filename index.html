@@ -293,7 +293,7 @@ a.btn[aria-busy="true"]{opacity:.6;pointer-events:none}
     <nav class="days" id="days"></nav>
     <section class="list" id="list"></section>
   </section>
-  <footer class="ver">v 48</footer>
+  <footer class="ver">v 49</footer>
 </div>
 
 <div class="sheet" id="wsheet" hidden>
@@ -357,7 +357,7 @@ var KGEN={exam:"экзамена",credit:"зачёта",consult:"консуль�
 var KSHORT={exam:"экз.",credit:"зач.",consult:"конс.",other:"соб."};
 
 // Заполняются из schedule.json в prepare()
-var ANCHOR,ANCHOR_T,LAST,END_ALL,PAIRS,BYDAY,CHANGES,P2=false,SESSION,LASTM,FIRST,FIRSTM;
+var WOFF=[],ANCHOR,ANCHOR_T,LAST,END_ALL,PAIRS,BYDAY,CHANGES,P2=false,SESSION,LASTM,FIRST,FIRSTM;
 var P2KEY="pary-e21-p2"; // режим «телефон 2»: свои правки поверх общего расписания
 
 // ---------- Справочники ----------
@@ -378,7 +378,7 @@ function day0(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
 function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function mondayOf(d){return addDays(day0(d),-((d.getDay()+6)%7));}
 function weeksBetween(a,b){return Math.round((mondayOf(b)-mondayOf(a))/864e5/7);}
-function weekType(d){var even=(((weeksBetween(ANCHOR,d)%2)+2)%2)===0;return even?ANCHOR_T:(ANCHOR_T==="under"?"over":"under");}
+function weekType(d){var k=key(d),o=WOFF.filter(function(w){return k>=w.from&&k<=w.to;})[0];if(o)return o.as==="over"?"over":"under";var even=(((weeksBetween(ANCHOR,d)%2)+2)%2)===0;return even?ANCHOR_T:(ANCHOR_T==="under"?"over":"under");}
 function weekName(d){return weekType(d)==="over"?"над чертой":"под чертой";}
 function key(d){var m=d.getMonth()+1,dd=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(dd<10?"0":"")+dd;}
 function pd(s){var a=String(s).split("-");return new Date(+a[0],a[1]-1,+a[2]);}
@@ -398,14 +398,14 @@ function valid(x){
     &&Array.isArray(x.bells)&&x.bells.length>0&&Array.isArray(x.lessons);
 }
 function prepare(x){
-  ANCHOR=pd(x.anchor); ANCHOR_T=x.anchorType==="over"?"over":"under"; LAST=pd(x.end);
+  WOFF=x.weekOff||[]; ANCHOR=pd(x.anchor); ANCHOR_T=x.anchorType==="over"?"over":"under"; LAST=pd(x.end);
   // Первый день занятий: раньше него пар нет и календарь не листается
   FIRST=DATE_RE.test(x.start||"")?pd(x.start):null; FIRSTM=FIRST&&new Date(FIRST.getFullYear(),FIRST.getMonth(),1);
   PAIRS=[null].concat(x.bells);
   // Пятиминутка внутри пары задаётся в звонках явно: [начало, конец, начало перерыва, конец перерыва]
   function fill(l){var b=PAIRS[l.p];l.a=toMin(b[0]);l.b=toMin(b[1]);l.h1=b[2]&&b[3]?toMin(b[2]):null;l.h2=l.h1!==null?toMin(b[3]):null;return l;}
   P2=getRaw(P2KEY)==="1"&&!!(x.alt&&Array.isArray(x.alt.lessons));
-  if(P2)x={anchor:x.anchor,anchorType:x.anchorType,start:x.start,end:x.end,bells:x.bells,session:x.session,lessons:JSON.parse(JSON.stringify(x.alt.lessons)),changes:JSON.parse(JSON.stringify(x.alt.changes||{}))};
+  if(P2)x={anchor:x.anchor,anchorType:x.anchorType,weekOff:x.weekOff,start:x.start,end:x.end,bells:x.bells,session:x.session,lessons:JSON.parse(JSON.stringify(x.alt.lessons)),changes:JSON.parse(JSON.stringify(x.alt.changes||{}))};
   BYDAY=[[],[],[],[],[],[]];
   x.lessons.forEach(function(l){if(PAIRS[l.p]&&l.d>=0&&l.d<6)BYDAY[l.d].push(fill(l));});
   BYDAY.forEach(function(a){a.sort(byP);});
@@ -437,7 +437,7 @@ function lessonsFor(d){
 }
 function buildDay(d,k){
   var wd=(d.getDay()+6)%7, ch=CHANGES[k], list=[], wt;
-  if(wd<6&&d<=LAST&&!beforeStart(d)){wt=weekType(d);list=BYDAY[wd].filter(function(l){return (l.w==="all"||l.w===wt)&&(!l.from||k>=l.from);});}
+  if(wd<6&&d<=LAST&&!beforeStart(d)){wt=weekType(d);list=BYDAY[wd].filter(function(l){return (l.w==="all"||l.w===wt)&&(!l.from||k>=l.from)&&(!l.to||k<=l.to);});}
   if(!ch)return list;
   var by={};
   list.forEach(function(l){by[l.p]=l;});

@@ -95,7 +95,6 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .lr{font-family:var(--font-m);font-size:13px}
 .lr small{font-family:var(--font-b);color:var(--muted);font-size:12px}
 .was{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-.lc .pen{position:absolute;top:10px;right:10px;width:32px;height:32px;display:grid;place-items:center;color:var(--muted)}
 .vis{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.vis:last-child{border-bottom:0}
 .lc .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .addl{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--fg)}
@@ -123,6 +122,9 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .brow>span{color:var(--muted);font-size:14px}
 .psearch{position:sticky;top:-18px;z-index:2;background:var(--surface);padding:6px 0;margin:-6px 0}
 .lc.pc{grid-template-columns:1fr;padding:12px 14px}
+.swc{position:relative;border-radius:16px;overflow:hidden}
+.swc .lc{position:relative;z-index:1;transition:transform .2s}
+.swc-del{position:absolute;top:0;right:0;bottom:0;width:88px;border:0;background:#c0392b;color:#fff;font:inherit;font-weight:600}
 .lc.pc .ls{font-size:15px}
 .list-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .empty{color:var(--muted);text-align:center;padding:18px 8px}
@@ -205,7 +207,7 @@ code{font-family:var(--font-m);font-size:13px;background:var(--bg);padding:1px 5
     </div>
     <div id="main" style="display:flex;flex-direction:column;gap:16px;margin-top:16px"></div>
   </section>
-  <footer class="ver">v 48</footer>
+  <footer class="ver">v 49</footer>
 </div>
 
 <div class="savebar" id="savebar" hidden><div><span id="sbtxt">Есть несохранённые изменения</span><button class="btn ghost" id="undo">Отменить</button><button class="btn primary" id="savebtn">Сохранить</button></div></div>
@@ -261,17 +263,28 @@ var DATE_RE=/^\d{4}-\d\d-\d\d$/;
 // ---------- Данные ----------
 var data=null, base="", sha=null, token=null, tab="week";
 function weekType(d){
+  var k=key(d),off=(data.weekOff||[]).filter(function(o){return k>=o.from&&k<=o.to;})[0];
+  if(off)return off.as==="over"?"over":"under"; // чередование выключено на этот срок
   var w=Math.round((mondayOf(d)-mondayOf(pd(data.anchor)))/864e5/7), even=((w%2)+2)%2===0, a=data.anchorType==="over"?"over":"under";
   return even?a:(a==="under"?"over":"under");
 }
 function baseFor(d){ // постоянное расписание на дату, без замен
   var wd=(d.getDay()+6)%7; if(wd>5||d>pd(data.end)||(data.start&&d<pd(data.start)))return {};
   var wt=weekType(d), by={}, k=key(d);
-  data.lessons.forEach(function(l){if(l.d===wd&&(l.w==="all"||l.w===wt)&&(!l.from||k>=l.from))by[l.p]=l;});
+  data.lessons.forEach(function(l){if(l.d===wd&&(l.w==="all"||l.w===wt)&&(!l.from||k>=l.from)&&(!l.to||k<=l.to))by[l.p]=l;});
   return by;
 }
 function changesOn(k){return (data.changes&&data.changes[k])||[];}
 function changeOf(k,p){var a=changesOn(k);for(var i=0;i<a.length;i++)if(a[i].p===p)return a[i];return null;}
+// Одна правка на день. Совпало с постоянной парой: правки нет. Тот же предмет и преподаватель: «Изменено».
+// Другой предмет или преподаватель: замена. Пары по расписанию нет: дополнительная пара.
+function putDay(k,p,v){
+  var b=baseFor(pd(k))[p], n={p:p,s:v.s,t:v.t,tch:v.tch,r:v.r};
+  if(!b){setChange(k,p,n);toast("Пара добавлена на этот день");return;}
+  if(!edDiff(b,n)){setChange(k,p,null);toast("Как по расписанию");return;}
+  if(b.s===n.s&&(b.tch||"")===(n.tch||"")){n.ed=1;setChange(k,p,n);toast("Изменено только на этот день");return;}
+  n.was=short(b);setChange(k,p,n);toast("Замена поставлена");
+}
 function setChange(k,p,obj){
   data.changes=data.changes||{};
   var a=changesOn(k).filter(function(c){return c.p!==p;});
@@ -298,7 +311,8 @@ function clean(x){
   function pick(o,ks){var r={};ks.forEach(function(k){if(o[k]!==undefined&&o[k]!==""&&o[k]!==null&&o[k]!==false)r[k]=o[k];});return r;}
   var out={updated:x.updated||0,anchor:x.anchor,anchorType:x.anchorType,start:x.start||undefined,end:x.end,bells:x.bells.map(function(b){return b[2]&&b[3]?[normTime(b[0]),normTime(b[1]),normTime(b[2]),normTime(b[3])]:[normTime(b[0]),normTime(b[1])];})};
   if(!out.start)delete out.start;
-  out.lessons=x.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from"]);})
+  if(x.weekOff&&x.weekOff.length)out.weekOff=x.weekOff.map(function(o){return {from:o.from,to:o.to,as:o.as==="over"?"over":"under"};}).sort(function(a,b){return a.from<b.from?-1:a.from>b.from?1:0;});
+  out.lessons=x.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from","to"]);})
     .sort(function(a,b){return a.d-b.d||a.p-b.p||(a.w>b.w?1:a.w<b.w?-1:0);});
   out.changes={};
   Object.keys(x.changes||{}).sort().forEach(function(k){
@@ -309,7 +323,7 @@ function clean(x){
     out.alt={};
     if(x.alt.h)out.alt.h=x.alt.h;
     if(x.alt.lessons){
-      out.alt.lessons=x.alt.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from"]);}).sort(function(a,b){return a.d-b.d||a.p-b.p||(a.w>b.w?1:a.w<b.w?-1:0);});
+      out.alt.lessons=x.alt.lessons.map(function(l){return pick(l,["d","p","w","s","t","tch","r","from","to"]);}).sort(function(a,b){return a.d-b.d||a.p-b.p||(a.w>b.w?1:a.w<b.w?-1:0);});
       var ac={};
       Object.keys(x.alt.changes||{}).sort().forEach(function(k){
         var a=x.alt.changes[k].map(function(c){return c.cancel?pick(c,["p","cancel","was"]):pick(c,["p","s","t","tch","r","was","ed"]);});
@@ -497,7 +511,6 @@ function render(){
 }
 function tagT(t){return t?'<span class="tag'+(t==="prac"?" solid":" on")+'">'+TYPES[t]+'</span>':"";}
 function lessonLines(l){return '<span class="s">'+esc(l.s)+'</span><span class="m">'+esc([l.tch,l.r?"ауд. "+l.r:""].filter(Boolean).join(" · "))+'</span>';}
-var I_PEN='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 var I_PLUS='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 // Карточка пары в том же виде, что в приложении. tap: атрибуты для открытия редактирования по нажатию
 function lcard(o){
@@ -507,7 +520,7 @@ function lcard(o){
     +'<div class="lb"><div class="tags">'+(o.tags||"")+'</div><p class="ls">'+esc(l.s)+'</p>'
     +(l.tch?'<div class="lm">'+esc(l.tch)+'</div>':'')+(l.r?'<div class="lr"><small>ауд. </small>'+esc(l.r)+'</div>':'')
     +(o.extra||"")+(o.acts?'<div class="acts">'+o.acts+'</div>':'')+'</div>'
-    +(o.tap?'<span class="pen" aria-hidden="true">'+I_PEN+'</span>':'')+'</article>';
+    +'</article>';
 }
 function addCard(top,t1,t2,attrs,text,sub){
   return '<button class="lc add" '+attrs+'><div class="lt"><small>'+top+'</small><b>'+t1+'</b><span>'+(t2||"")+'</span></div>'
@@ -527,12 +540,12 @@ function rDays(){
       acts:'<button class="btn ghost sm" data-a="restore"'+P+'>Вернуть пару</button>'});
     else if(c&&c.ed&&b)h+=lcard({l:c,top:top,t1:bl[0],t2:bl[1],cls:" subst",tags:tagT(c.t)+'<span class="tag on">Изменено</span>',
       extra:'<div class="was">Только в этот день'+(edDiff(b,c)?'. Обычно: '+esc(edDiff(b,c)):'')+'</div>',
-      acts:'<button class="btn ghost sm" data-a="once"'+P+'>Изменить</button><button class="btn ghost sm" data-a="restore"'+P+'>Вернуть как было</button>'});
+      acts:'<button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="restore"'+P+'>Вернуть как было</button>'});
     else if(c&&!c.cancel)h+=lcard({l:c,top:top,t1:bl[0],t2:bl[1],cls:" subst",tags:tagT(c.t)+'<span class="tag on">'+(b?"Замена":"Доп. пара")+'</span>',
       extra:(b||c.was?'<div class="was">Вместо: '+esc(c.was||short(b))+'</div>':''),
-      acts:'<button class="btn ghost sm" data-a="once"'+P+'>Изменить</button><button class="btn ghost sm" data-a="sub"'+P+'>Другая пара</button><button class="btn ghost sm" data-a="restore"'+P+'>'+(b?"Вернуть как было":"Убрать")+'</button>'});
+      acts:'<button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="restore"'+P+'>'+(b?"Вернуть как было":"Убрать")+'</button>'});
     else if(b)h+=lcard({l:b,top:top,t1:bl[0],t2:bl[1],tags:tagT(b.t),
-      acts:'<button class="btn ghost sm" data-a="once"'+P+'>Изменить</button><button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="cancel"'+P+'>Отменить</button>'});
+      acts:'<button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="cancel"'+P+'>Отменить</button>'});
     else h+=addCard(top,bl[0],bl[1],'data-a="sub"'+P,"Добавить пару","Свободно");
   });
   h+='</div>';
@@ -545,7 +558,8 @@ function rChanges(){
   var h='';
   // Все замены и отмены
   var ks=Object.keys(data.changes||{}).sort(), today=key(new Date()), past=ks.filter(function(k){return k<today;}).length;
-  h+='<div class="card"><div class="list-h"><h2>Все изменения</h2>'+(past?'<button class="btn ghost sm" data-a="clrpast">Убрать прошедшие</button>':'')+'</div>';
+  h+='<div class="card"><div class="list-h"><h2>Все изменения</h2>'+(past?'<button class="btn ghost sm" data-a="clrpast">'+(showPast?"Скрыть прошедшие":"Показать прошедшие")+'</button>':'')+'</div>';
+  if(!showPast)ks=ks.filter(function(k){return k>=today;}); // прошедшие только прячутся, в расписании они остаются
   if(!ks.length)h+='<div class="empty">Изменений нет</div>';
   ks.forEach(function(k){
     data.changes[k].forEach(function(c){
@@ -559,7 +573,7 @@ function rChanges(){
 }
 var wdate=dsel, wday=(pd(wdate).getDay()+6)%7;
 function setWdate(k){var d=pd(k);if(d.getDay()===0)d=addDays(d,1);wdate=dsel=key(d);wday=(d.getDay()+6)%7;}
-function fromTagA(l){return l.from?'<span class="tag">с '+pd(l.from).getDate()+' '+MONS[pd(l.from).getMonth()]+'</span>':'';}
+function fromTagA(l){return (l.from?'<span class="tag">с '+pd(l.from).getDate()+' '+MONS[pd(l.from).getMonth()]+'</span>':'')+(l.to?'<span class="tag">до '+pd(l.to).getDate()+' '+MONS[pd(l.to).getMonth()]+'</span>':'');}
 function weekHead(d,wt,mon){
   return '<div class="card"><div class="dnav"><button class="nb" data-a="wprev" aria-label="Предыдущая неделя">‹</button><input type="date" id="wday" value="'+wdate+'"><button class="nb" data-a="wnext" aria-label="Следующая неделя">›</button></div>'
     +'<div class="list-h"><b>'+DFULL[d.getDay()]+', '+d.getDate()+' '+MONF[d.getMonth()]+'</b><span class="tag solid">'+WEEKS[wt]+'</span></div>'
@@ -619,10 +633,10 @@ function rWeek(){
       extra:'<div class="was">Только в этот день</div>',acts:'<button class="btn ghost sm" data-a="restore"'+P+'>Вернуть пару</button>'});return;}
     if(c&&c.ed&&b){h+=lcard({l:c,top:top,t1:bl[0],t2:bl[1],cls:" subst",tags:tagT(c.t)+'<span class="tag on">Изменено</span>',
       extra:'<div class="was">Только в этот день'+(edDiff(b,c)?'. Обычно: '+esc(edDiff(b,c)):'')+'</div>',
-      acts:'<button class="btn ghost sm" data-a="once"'+P+'>Изменить</button><button class="btn ghost sm" data-a="restore"'+P+'>Вернуть как было</button>'});return;}
+      acts:'<button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="restore"'+P+'>Вернуть как было</button>'});return;}
     if(c&&!c.cancel){h+=lcard({l:c,top:top,t1:bl[0],t2:bl[1],cls:" subst",tags:tagT(c.t)+'<span class="tag on">'+(b?"Замена":"Доп. пара")+'</span>',
       extra:(b||c.was?'<div class="was">Вместо: '+esc(c.was||short(b))+'</div>':''),
-      acts:'<button class="btn ghost sm" data-a="once"'+P+'>Изменить</button><button class="btn ghost sm" data-a="sub"'+P+'>Другая пара</button><button class="btn ghost sm" data-a="restore"'+P+'>'+(b?"Вернуть как было":"Убрать")+'</button>'});return;}
+      acts:'<button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="restore"'+P+'>'+(b?"Вернуть как было":"Убрать")+'</button>'});return;}
     var all=data.lessons.map(function(l,i){return {l:l,i:i};}).filter(function(x){return x.l.d===wday&&x.l.p===p;});
     var arr=all.filter(function(x){return x.l.w==="all"||x.l.w===wt;});
     if(!arr.length){
@@ -632,14 +646,18 @@ function rWeek(){
       return;
     }
     arr.forEach(function(x){
-      var l=x.l, later=l.from&&l.from>wdate;
-      h+=lcard({l:l,top:top,t1:bl[0],t2:bl[1],cls:later?" cancel":"",tap:'data-a="editl" data-i="'+x.i+'"',
+      var l=x.l, later=l.from&&l.from>wdate, ended=l.to&&l.to<wdate;
+      h+=lcard({l:l,top:top,t1:bl[0],t2:bl[1],cls:later||ended?" cancel":"",tap:'data-a="editl" data-i="'+x.i+'"',
         tags:tagT(l.t)+(l.w!=="all"?'<span class="tag on">'+WEEKS[l.w]+'</span>':'')+fromTagA(l),
-        extra:later?'<div class="was">В этот день ещё не идёт</div>':'',
-        acts:b===l?'<button class="btn ghost sm" data-a="once"'+P+'>Изменить на день</button><button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="cancel"'+P+'>Отменить</button>':''});
+        extra:later?'<div class="was">В этот день ещё не идёт</div>':ended?'<div class="was">Уже не идёт</div>':'',
+        acts:b===l?'<button class="btn ghost sm" data-a="editl" data-i="'+x.i+'">Редактировать</button><button class="btn ghost sm" data-a="sub"'+P+'>Заменить</button><button class="btn ghost sm" data-a="cancel"'+P+'>Отменить</button><button class="btn ghost sm" data-a="endfrom" data-i="'+x.i+'">Убрать с этого дня</button>':''});
     });
+    // Все пары в этом месте уже закончились или ещё не начались: место свободно
+    if(!arr.some(function(x){return (!x.l.from||x.l.from<=wdate)&&(!x.l.to||x.l.to>=wdate);}))
+      h+='<article class="lc add free"><div class="lt"><small>'+top+'</small><b>'+bl[0]+'</b><span>'+bl[1]+'</span></div><div class="lb"><span class="lm">Свободно в этот день</span>'
+        +'<div class="acts"><button class="btn ghost sm" data-a="addl" data-p="'+p+'" data-w="'+(arr.length?arr[0].l.w:wt)+'" data-from="'+wdate+'">'+I_PLUS+'Постоянная пара с этого дня</button><button class="btn ghost sm" data-a="sub"'+P+'>'+I_PLUS+'Только на этот день</button></div></div></article>';
   });
-  return h+'</div><button class="btn primary" data-a="addl">Новая пара</button>'
+  return h+'</div>'
     +'<p class="muted small" style="margin:0">Выберите день, и покажутся его пары. Нажмите на карточку, чтобы изменить пару в постоянном расписании. Кнопки под карточкой меняют только выбранный день: изменить, заменить или отменить пару.</p>'+rChanges();
 }
 
@@ -660,8 +678,25 @@ function rSess(){
 }
 
 // --- Общее ---
+// Удаление карточки вместе с её постоянными парами; замены на отдельные дни остаются
+function delCard(k0,before){
+  var n0=data.lessons.filter(function(l){return cardKey(l)===k0;}).length;
+  var go=function(){if(before)before();data.cards=(data.cards||[]).filter(function(k){return cardKey(k)!==k0;});
+    data.lessons=data.lessons.filter(function(l){return cardKey(l)!==k0;});dirty();toast("Карточка удалена");if($("clist"))paintCards();};
+  if(n0)ask("Удалить карточку?","Она стоит в постоянном расписании ("+n0+" "+(n0===1?"пара":n0<5?"пары":"пар")+"). Эти пары тоже удалятся. Замены на отдельные дни останутся.",go,"Удалить");else go();
+}
+// Свайп влево по карточке в списке открывает кнопку «Удалить»
+(function(){var el=null,x0=0,y0=0,dx=0,lock=0;
+  function shut(except){document.querySelectorAll(".swc.open").forEach(function(w){if(w!==except){w.classList.remove("open");w.querySelector(".lc").style.transform="";}});}
+  document.addEventListener("touchstart",function(e){var w=e.target.closest(".swc");if(!w){shut();return;}if(e.target.closest(".swc-del"))return;shut(w);el=w;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;lock=0;},{passive:true});
+  document.addEventListener("touchmove",function(e){if(!el)return;var x=e.touches[0].clientX-x0,y=e.touches[0].clientY-y0;
+    if(!lock)lock=Math.abs(x)>8?1:Math.abs(y)>8?2:0;if(lock!==1)return;
+    var base=el.classList.contains("open")?-88:0;dx=Math.max(-88,Math.min(0,base+x));var c=el.querySelector(".lc");c.style.transition="none";c.style.transform="translateX("+dx+"px)";},{passive:true});
+  document.addEventListener("touchend",function(){if(!el)return;var c=el.querySelector(".lc");c.style.transition="";
+    if(lock===1){var open=dx<-44;el.classList.toggle("open",open);c.style.transform=open?"translateX(-88px)":"";el.dataset.swiped="1";setTimeout(function(w){delete w.dataset.swiped;},300,el);}el=null;});
+})();
 // --- Экран «Карточки пар»: справочник с поиском, правкой и удалением ---
-var cq="";
+var cq="", showPast=false;
 function usedCard(k0){
   var today=key(new Date());
   if(data.lessons.some(function(l){return cardKey(l)===k0;}))return true;
@@ -677,7 +712,7 @@ function rCards(){
 }
 function paintCards(){
   var h="";
-  allCards().forEach(function(k){if(matches(k,cq))h+=cardHtml(k,'data-a="editcard" data-k="'+esc(cardKey(k))+'"',true);});
+  allCards().forEach(function(k){if(matches(k,cq)){var kk=esc(cardKey(k));h+='<div class="swc"><button class="swc-del" data-a="delcard" data-k="'+kk+'">Удалить</button>'+cardHtml(k,'data-a="editcard" data-k="'+kk+'"',true)+'</div>';}});
   $("clist").innerHTML=h||'<div class="empty">Ничего не нашлось</div>';
 }
 document.addEventListener("input",function(e){if(e.target.id==="cq"){cq=e.target.value;paintCards();}});
@@ -697,7 +732,7 @@ function paintEditor(isNew){
     +'<label class="field"><span class="lbl">Преподаватель</span><input id="ce-tch" type="text" list="dl-cet" autocomplete="off" value="'+esc(ced.tch)+'"><datalist id="dl-cet">'+uniq(function(x){return x.tch;}).map(function(o){return '<option value="'+esc(o)+'">';}).join("")+'</datalist></label>'
     +'<div class="field"><span class="lbl">Аудитории</span><div class="chips">'+ced.r.map(function(r,i){return '<span class="chip">'+esc(r)+'<button type="button" data-cr="'+i+'" aria-label="Убрать аудиторию '+esc(r)+'">'+I_X+'</button></span>';}).join("")
     +'</div><div class="addrow"><input id="ce-r" type="text" list="dl-cer" placeholder="Например, 3-2" autocomplete="off"><datalist id="dl-cer">'+uniq(function(x){return x.r;}).map(function(o){return '<option value="'+esc(o)+'">';}).join("")+'</datalist><button type="button" class="btn ghost" id="ce-radd">Добавить</button></div></div>'
-    +'<div class="err" id="ferr" hidden></div><div class="actions">'+(!isNew&&!used?'<button class="btn danger" id="ce-del">Удалить</button>':'')+'<button class="btn ghost" id="fcancel">Отмена</button><button class="btn primary" id="ce-ok">Готово</button></div>';
+    +'<div class="err" id="ferr" hidden></div><div class="actions">'+(!isNew?'<button class="btn danger" id="ce-del">Удалить</button>':'')+'<button class="btn ghost" id="fcancel">Отмена</button><button class="btn primary" id="ce-ok">Готово</button></div>';
   $("fpanel").innerHTML=h; $("fpanel").dataset.isnew=isNew?"1":"";
 }
 function readEditor(){ced.s=$("ce-s").value.trim();ced.tch=$("ce-tch").value.trim();}
@@ -724,7 +759,7 @@ $("fpanel").addEventListener("click",function(e){
   if(r){readEditor();ced.r.splice(+r.dataset.cr,1);paintEditor(isNew);return;}
   if(e.target.closest("#ce-radd")){readEditor();var nv=$("ce-r").value.trim();splitR(nv).forEach(function(x){addU(ced.r,x);});paintEditor(isNew);$("ce-r").focus();return;}
   if(e.target.closest("#ce-ok")){saveEditor();return;}
-  if(e.target.closest("#ce-del")){var k0=ced.k0;closeForm();data.cards=(data.cards||[]).filter(function(k){return cardKey(k)!==k0;});dirty();toast("Карточка удалена");return;}
+  if(e.target.closest("#ce-del")){var k0=ced.k0;delCard(k0,closeForm);return;}
 });
 $("fpanel").addEventListener("keydown",function(e){if(e.target.id==="ce-r"&&e.key==="Enter"){e.preventDefault();$("ce-radd").click();}});
 function newCard(){cardEditor({},true);}
@@ -752,6 +787,10 @@ function rGen(){
   h+='<div class="card"><span class="lbl">Текущая неделя, '+mon.getDate()+'-'+fri.getDate()+' '+MONF[fri.getMonth()]+'</span>'
     +'<div class="seg"><button data-a="wk" data-v="over" aria-pressed="'+(wt==="over")+'">Над чертой</button><button data-a="wk" data-v="under" aria-pressed="'+(wt==="under")+'">Под чертой</button></div>'
     +'<span class="muted small">Дальше недели чередуются сами.</span></div>';
+  h+='<div class="card"><span class="lbl">Над и под чертой: выключить на срок</span>'
+    +(data.weekOff||[]).map(function(o,i){var a=pd(o.from),b=pd(o.to);return '<div class="list-h"><span>'+a.getDate()+' '+MONF[a.getMonth()]+' – '+b.getDate()+' '+MONF[b.getMonth()]+', все недели '+(o.as==="over"?"над":"под")+' чертой</span><button class="btn ghost sm" data-a="woffdel" data-i="'+i+'">Убрать</button></div>';}).join("")
+    +'<button class="btn ghost sm" data-a="woffadd">'+I_PLUS+'Выключить чередование</button>'
+    +'<span class="muted small">На этот срок недели не чередуются: все считаются одной выбранной.</span></div>';
   h+='<div class="card"><span class="lbl">Первый день занятий</span><input type="date" id="gstart" value="'+esc(data.start||"")+'"><span class="muted small">Раньше этой даты пар нет, и календарь в приложении назад дальше не листается.</span></div>';
   h+='<div class="card"><span class="lbl">Последний день занятий</span><input type="date" id="gend" value="'+esc(data.end)+'"><span class="muted small">После этой даты пары не показываются (замены и сессия показываются), и календарь в приложении дальше не листается.</span></div>';
   h+='<div class="card"><span class="lbl">Звонки</span>';
@@ -799,11 +838,13 @@ function formVals(){
   return v;
 }
 function openLessonForm(i,l){
-  openForm(i>=0?"Изменить пару":"Новая пара",i>=0?"Карточка пары в постоянном расписании":"",[F("d","День","select",l.d,DSHORT.map(function(n,j){return [j,DFULL[(j+1)%7]];})),F("p","Пара","select",l.p,pairOpts()),F("w","Неделя","seg",l.w,WEEKS)].concat(lessonFields(l),[F("from","Начинается с (если не с начала семестра)","date",l.from||"")]),function(v){
+  openForm(i>=0?"Изменить пару":"Новая пара",i>=0?"Карточка пары в постоянном расписании":"",[F("d","День","select",l.d,DSHORT.map(function(n,j){return [j,DFULL[(j+1)%7]];})),F("p","Пара","select",l.p,pairOpts()),F("w","Неделя","seg",l.w,WEEKS)].concat(lessonFields(l),[F("from","Начинается с (если не с начала семестра)","date",l.from||""),F("to","Последний день (если раньше конца семестра)","date",l.to||"")]),function(v){
     if(!v.s)return "Укажите предмет";
     var n={d:+v.d,p:+v.p,w:v.w||"all",s:v.s,t:v.t,tch:v.tch,r:v.r};
     if(DATE_RE.test(v.from||""))n.from=v.from;
-    for(var j=0;j<data.lessons.length;j++){var o=data.lessons[j];if(j!==i&&o.d===n.d&&o.p===n.p&&(o.w===n.w||o.w==="all"||n.w==="all"))return "В это время уже стоит "+o.s+(o.w!=="all"?" ("+WEEKS[o.w].toLowerCase()+")":"");}
+    if(DATE_RE.test(v.to||""))n.to=v.to;
+    if(n.from&&n.to&&n.to<n.from)return "Последний день раньше первого";
+    for(var j=0;j<data.lessons.length;j++){var o=data.lessons[j];if(j!==i&&o.d===n.d&&o.p===n.p&&(o.w===n.w||o.w==="all"||n.w==="all")&&!(o.to&&n.from&&o.to<n.from)&&!(n.to&&o.from&&n.to<o.from))return "В это время уже стоит "+o.s+(o.w!=="all"?" ("+WEEKS[o.w].toLowerCase()+")":"");}
     if(i>=0)data.lessons[i]=n; else data.lessons.push(n);
     (data.cards||[]).forEach(function(k){if(cardKey(k)===cardKey(n)&&n.r){k.r=splitR(k.r);splitR(n.r).forEach(function(x){addU(k.r,x);});}});
     setWdate(key(addDays(mondayOf(pd(wdate)),n.d)));
@@ -838,7 +879,7 @@ function cardHay(k){return norm([k.s,k.tch,k.r.map(function(r){return "ауд "+
 function cardHtml(k,attrs,pen,noRoom){
   return '<'+(pen?'article role="button" tabindex="0"':'button')+' class="lc pc" '+attrs+'><div class="lb"><p class="ls">'+esc(k.s)+'</p>'
     +(k.tch?'<div class="lm">'+esc(k.tch)+'</div>':'')+(k.r.length&&!noRoom?'<div class="lr"><small>ауд. </small>'+k.r.map(esc).join('<small> · </small>')+'</div>':'')+'</div>'
-    +(pen?'<span class="pen" aria-hidden="true">'+I_PEN+'</span></article>':'</button>');
+    +(pen?'</article>':'</button>');
 }
 function norm(x){return String(x||"").toLowerCase().replace(/ё/g,"е");}
 function matches(k,q){var w=norm(q).split(/\s+/).filter(Boolean),hay=cardHay(k);return w.every(function(x){return hay.indexOf(x)>=0;});}
@@ -964,35 +1005,33 @@ $("main").addEventListener("click",function(e){
   if(a==="dprev"||a==="dnext"){var d=addDays(pd(dsel),a==="dprev"?-1:1);if(d.getDay()===0)d=addDays(d,a==="dprev"?-1:1);dsel=key(d);render();}
   else if(a==="cancel"){var bl=baseFor(pd(dsel))[p];setChange(dsel,p,{p:p,cancel:true,was:short(bl)});toast("Пара отменена");}
   else if(a==="restore"){setChange(dsel,p,null);}
+  else if(a==="endfrom"){var ei=+b.dataset.i, el0=data.lessons[ei], dk=wdate, dd=pd(dk);
+    ask("Убрать пару с этого дня?","«"+el0.s+"» останется в расписании до "+dd.getDate()+" "+MONF[dd.getMonth()]+" не включительно, с этого дня и дальше её не будет.",function(){
+      var last=key(addDays(dd,-1));
+      // Разовые правки и отмены этой пары после даты убираем, иначе они повиснут без пары
+      Object.keys(data.changes||{}).forEach(function(ck){if(ck<dk)return;var cd=pd(ck);if((cd.getDay()+6)%7!==el0.d||(el0.w!=="all"&&weekType(cd)!==el0.w))return;
+        var a2=data.changes[ck].filter(function(c){return !(c.p===el0.p&&(c.cancel||c.ed));});if(a2.length)data.changes[ck]=a2;else delete data.changes[ck];});
+      if(el0.from&&el0.from>last)data.lessons.splice(ei,1);else el0.to=last;
+      dirty();toast("Пара убрана с "+dd.getDate()+" "+MONS[dd.getMonth()]);
+    },"Убрать");}
   else if(a==="alt-open"){if(altOpen){altPrepare();tab="alt";paintTabs();render();window.scrollTo(0,0);}else openAlt();}
   else if(a==="alt-reset"){ask("Скопировать заново?","Расписание телефона 2 заменится копией общего. Его правки пропадут.",function(){swapAlt();data.alt.lessons=JSON.parse(JSON.stringify(data.lessons));data.alt.changes=JSON.parse(JSON.stringify(data.changes||{}));swapAlt();dirty();},"Скопировать");}
-  else if(a==="once"){
-    // Разовая правка карточки: меняется только эта дата, постоянное расписание не трогается
-    var bo=baseFor(pd(dsel))[p], co=changeOf(dsel,p), src=co&&!co.cancel?co:bo, isSub=co&&!co.cancel&&!co.ed;
-    pickCard("Изменить на этот день",dlabel(dsel)+", "+p+" пара. Остальные недели не меняются",src,function(v){
-      var n={p:p,s:v.s,t:v.t,tch:v.tch,r:v.r};
-      if(isSub){n.was=co.was||"";setChange(dsel,p,n);toast("Замена изменена");return;}
-      if(!bo)return;
-      if(!edDiff(bo,n)){setChange(dsel,p,null);toast("Как по расписанию");return;}
-      n.ed=1;setChange(dsel,p,n);toast("Изменено только на этот день");
-    },true);
-  }
-  else if(a==="sub"){
-    var bs=baseFor(pd(dsel))[p];
-    pickCard(bs?"Замена":"Дополнительная пара",dlabel(dsel)+", "+p+" пара"+(bs?". По расписанию: "+short(bs):""),bs,function(k){
-      setChange(dsel,p,{p:p,s:k.s,t:k.t,tch:k.tch,r:k.r,was:bs?short(bs):""});
-      toast(bs?"Замена поставлена":"Пара добавлена");
-    });
+  else if(a==="once"||a==="sub"){
+    // Правка и замена сходятся в одну точку: что получилось, решается сравнением с постоянной парой
+    var bo=baseFor(pd(dsel))[p], co=changeOf(dsel,p), once=a==="once";
+    pickCard(once?"Изменить на этот день":bo?"Замена":"Дополнительная пара",
+      dlabel(dsel)+", "+p+" пара"+(once?". Остальные недели не меняются":bo?". По расписанию: "+short(bo):""),
+      co&&!co.cancel?co:bo,function(v){putDay(dsel,p,v);},once);
   }
   else if(a==="goto"){setWdate(b.dataset.k);render();window.scrollTo(0,0);}
   else if(a==="delch"){setChange(b.dataset.k,p,null);}
-  else if(a==="clrpast"){var today=key(new Date());ask("Убрать прошедшие изменения?","Замены и отмены за прошедшие дни удалятся из списка.",function(){Object.keys(data.changes).forEach(function(k){if(k<today)delete data.changes[k];});dirty();},"Убрать");}
+  else if(a==="clrpast"){showPast=!showPast;render();}
   else if(a==="wday"){setWdate(b.dataset.k);render();}
   else if(a==="wprev"||a==="wnext"){var nm=addDays(mondayOf(pd(wdate)),a==="wprev"?-7:7);if(data.start&&nm<pd(data.start))nm=pd(data.start);setWdate(key(nm));render();} // листаем на первый день недели
   else if(a==="addl"&&b.dataset.p){
     var sp=+b.dataset.p, sw=b.dataset.w||"all";
     pickCard("Новая пара",DFULL[(wday+1)%7]+", "+sp+" пара"+(sw!=="all"?", "+WEEKS[sw].toLowerCase():""),null,function(k){
-      data.lessons.push({d:wday,p:sp,w:sw,s:k.s,t:k.t,tch:k.tch,r:k.r});dirty();toast("Пара добавлена");
+      var nl={d:wday,p:sp,w:sw,s:k.s,t:k.t,tch:k.tch,r:k.r};if(b.dataset.from)nl.from=b.dataset.from;data.lessons.push(nl);dirty();toast("Пара добавлена");
     });
   }
   else if(a==="addl"||a==="editl"){
@@ -1023,7 +1062,17 @@ $("main").addEventListener("click",function(e){
   else if(a==="newcard")newCard();
   else if(a==="cards"){tab="cards";cq="";paintTabs();render();window.scrollTo(0,0);}
   else if(a==="cardsback"){tab="gen";paintTabs();render();window.scrollTo(0,0);}
+  else if(a==="delcard")delCard(b.dataset.k);
+  else if(a==="editcard"&&b.closest(".swc")&&(b.closest(".swc").dataset.swiped||b.closest(".swc").classList.contains("open"))){var w0=b.closest(".swc");w0.classList.remove("open");b.style.transform="";}
   else if(a==="editcard")editCard(b.dataset.k);
+  else if(a==="woffdel"){data.weekOff.splice(+b.dataset.i,1);if(!data.weekOff.length)delete data.weekOff;dirty();}
+  else if(a==="woffadd"){var t0=key(mondayOf(new Date()));
+    openForm("Выключить чередование","На этот срок все недели будут одной выбранной",[F("from","С какого дня","date",t0),F("to","По какой день","date",key(addDays(pd(t0),13))),F("as","Все недели считать","seg","over",{over:"Над чертой",under:"Под чертой"})],function(v){
+      if(!DATE_RE.test(v.from||"")||!DATE_RE.test(v.to||""))return "Укажите обе даты";
+      if(v.to<v.from)return "Последний день раньше первого";
+      var w=data.weekOff||[];if(w.some(function(o){return !(v.to<o.from||v.from>o.to);}))return "Этот срок пересекается с уже выключенным";
+      w.push({from:v.from,to:v.to,as:v.as==="under"?"under":"over"});data.weekOff=w;
+    });}
   else if(a==="wk"){data.anchor=key(mondayOf(new Date()));data.anchorType=b.dataset.v;dirty();}
   else if(a==="addbell"){var lb=data.bells[data.bells.length-1], st=toMin(lb[1])+10, ln=toMin(lb[1])-toMin(lb[0]);data.bells.push([fmtMin(st),fmtMin(st+ln)]);dirty();}
   else if(a==="delbell"){data.bells.pop();dirty();}
